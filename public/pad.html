@@ -33,7 +33,11 @@
     <div id="me-avatar" class="me-avatar emoji"></div>
     <div id="me-name" class="me-name"></div>
     <p id="lobby-text" class="lead">Sudah masuk! Lihat TV ya</p>
-    <button id="start-go" class="btn big">Mulai! <span class="emoji">▶️</span></button>
+    <p class="lead">Pilih game:</p>
+    <div class="game-picks">
+      <button class="game-pick" data-game="tebak-hewan"><span class="emoji">🐾</span><b>Tebak Hewan</b></button>
+      <button class="game-pick" data-game="tangkap-buah"><span class="emoji">🍎</span><b>Tangkap Buah</b></button>
+    </div>
   </section>
 
   <!-- Bersiap -->
@@ -53,6 +57,28 @@
     <div id="r-icon" class="r-icon emoji"></div>
     <div id="r-text" class="r-text"></div>
     <div id="r-answer" class="r-answer"></div>
+  </section>
+
+  <!-- Tangkap Buah: izin sensor + kalibrasi -->
+  <section id="s-fruit-ready" class="screen center">
+    <div class="fruit-big emoji">🍎</div>
+    <p class="lead big">Tangkap Buah!</p>
+    <p id="fr-how" class="lead">Pegang HP seperti biasa, lalu tekan <b>Siap</b>. Miringkan HP ke kiri dan kanan untuk menggerakkan keranjang.</p>
+    <button id="fr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
+    <p id="fr-waiting" class="lead hidden">Menunggu yang lain…</p>
+  </section>
+
+  <!-- Tangkap Buah: saat main -->
+  <section id="s-fruit-play" class="screen center">
+    <div id="fp-avatar" class="me-avatar emoji"></div>
+    <div id="fp-stars" class="e-stars"></div>
+    <div class="tilt-bar"><div id="fp-dot" class="tilt-dot"></div></div>
+    <p id="fp-hint" class="lead">Miringkan HP ke kiri dan kanan!</p>
+    <div id="fp-drag" class="drag-pad hidden">Geser jari di sini</div>
+    <div class="fp-tools">
+      <button id="fp-mode" class="btn ghost small">Pakai jari</button>
+      <button id="fp-center" class="btn ghost small">Tengahkan</button>
+    </div>
   </section>
 
   <!-- Akhir -->

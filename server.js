@@ -26,14 +26,18 @@ function lanIp() {
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".m4a": "audio/mp4", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json",
-  ".apk": "application/vnd.android.package-archive", ".woff2": "font/woff2",
+  ".woff2": "font/woff2", ".webp": "image/webp",
 };
 
 async function serveFile(res, file, extraHeaders = {}) {
   try {
     const st = await stat(file);
     if (!st.isFile()) throw new Error("bukan berkas");
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": "no-cache", ...extraHeaders });
+    // Aset besar yang jarang berubah (Phaser, emoji, suara, logo) disimpan browser 30 hari; halaman & skrip game selalu dicek ulang.
+    const rel = path.relative(PUBLIC, file);
+    const longCache = /^(vendor|emoji|sounds)\//.test(rel) || /^logo\./.test(rel);
+    const cache = longCache ? "public, max-age=2592000" : "no-cache";
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": cache, ...extraHeaders });
     res.end(await readFile(file));
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });

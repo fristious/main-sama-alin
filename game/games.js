@@ -1,4 +1,5 @@
-// Daftar game. Tiap game: kelas dengan static info, constructor(room), onPad(player, msg), tvView(), padView(player), stop().
+// Daftar game. Tiap game: kelas dengan static info, constructor(room), init() (mulai), onPad(player, msg), onTv?(msg),
+// tvView(), padView(player), stop().
 // Ramah anak: tanpa membaca (gambar besar), waktu longgar, tidak ada nilai minus, semua yang benar dapat bintang.
 
 const ANIMALS = [
@@ -54,6 +55,10 @@ class TebakHewan {
     });
     this.i = -1;
     this.answers = new Map(); // pid -> {choice, ms}
+  }
+
+  /** Dipanggil ruang setelah game ini tercatat sebagai game aktif (supaya siaran pertama sudah membawa tampilannya). */
+  init() {
     this.room.phase = "intro";
     this.room.broadcast();
     this.later(TebakHewan.INTRO_MS, () => this.next());
@@ -148,3 +153,117 @@ class TebakHewan {
 }
 
 export const GAMES = { [TebakHewan.info.id]: TebakHewan };
+
+// ---------------------------------------------------------------------------------------------
+// Tangkap Buah: buah berjatuhan di TV (Phaser), tiap pemain menggerakkan keranjang dengan memiringkan HP
+// (sensor gerak) atau menggeser jari. TV yang menjalankan simulasi dan melapor tangkapan; server mengatur
+// fase (siap -> hitung mundur -> main 60 detik -> selesai) dan menjumlah bintang.
+class TangkapBuah {
+  static info = { id: "tangkap-buah", title: "Tangkap Buah", emoji: "🍎", desc: "Miringkan HP untuk menangkap buah yang jatuh!" };
+  static READY_MS = 30000; // batas menunggu semua pemain menekan Siap
+  static GO_MS = 3500;
+  static PLAY_MS = 60000;
+
+  constructor(room) {
+    this.room = room;
+    this.timers = [];
+    this.ready = new Set();
+    this.lastMove = new Map();
+    this.pendingBroadcast = null;
+  }
+
+  init() {
+    this.room.phase = "intro";
+    this.room.broadcast();
+    this.later(TangkapBuah.READY_MS, () => this.go());
+  }
+
+  later(ms, fn) {
+    this.timers.push(setTimeout(fn, ms));
+  }
+
+  stop() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    clearTimeout(this.pendingBroadcast);
+  }
+
+  go() {
+    if (this.room.phase !== "intro") return;
+    // Arena di TV belum siap (Phaser masih diunduh): mulai otomatis begitu TV melapor siap
+    if (!this.arenaReady) {
+      this.goWhenReady = true;
+      return;
+    }
+    this.room.phase = "go";
+    this.room.broadcast();
+    this.later(TangkapBuah.GO_MS, () => this.play());
+  }
+
+  play() {
+    this.room.phase = "play";
+    this.endsAt = Date.now() + TangkapBuah.PLAY_MS;
+    this.room.broadcast();
+    this.later(TangkapBuah.PLAY_MS, () => this.finish());
+  }
+
+  finish() {
+    this.room.phase = "end";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "end" });
+  }
+
+  onPad(p, m) {
+    if (m.t === "ready" && this.room.phase === "intro") {
+      this.ready.add(p.pid);
+      this.room.broadcast();
+      if (this.room.onlinePlayers().every((pl) => this.ready.has(pl.pid))) this.later(400, () => this.go());
+    } else if (m.t === "move") {
+      // Kemiringan -1..1 diteruskan langsung ke TV (maks ±40x per detik per pemain)
+      const now = Date.now();
+      if (now - (this.lastMove.get(p.pid) ?? 0) < 25) return;
+      this.lastMove.set(p.pid, now);
+      const x = Math.max(-1, Math.min(1, Number(m.x) || 0));
+      this.room.sendTv({ t: "input", pid: p.pid, x });
+    }
+  }
+
+  onTv(m) {
+    if (m.t === "arena") {
+      this.arenaReady = true;
+      this.room.broadcast();
+      if (this.goWhenReady) this.go();
+      return;
+    }
+    if (m.t !== "catch" || this.room.phase !== "play") return;
+    const p = this.room.players.get(m.pid);
+    const pts = m.pts === 3 ? 3 : 1;
+    if (!p) return;
+    p.stars += pts;
+    this.room.padEvent(p, { t: "caught", pts });
+    // Skor tampil di HP, tapi jangan siarkan keadaan untuk setiap buah: kumpulkan per 400 ms
+    if (!this.pendingBroadcast) {
+      this.pendingBroadcast = setTimeout(() => {
+        this.pendingBroadcast = null;
+        this.room.broadcast();
+      }, 400);
+    }
+  }
+
+  tvView() {
+    return {
+      game: TangkapBuah.info,
+      ready: [...this.ready],
+      arenaReady: !!this.arenaReady,
+      playMs: TangkapBuah.PLAY_MS,
+      goMs: TangkapBuah.GO_MS,
+      endsIn: this.room.phase === "play" ? Math.max(0, this.endsAt - Date.now()) : null,
+    };
+  }
+
+  padView(p) {
+    return { ready: this.ready.has(p.pid), endsIn: this.room.phase === "play" ? Math.max(0, this.endsAt - Date.now()) : null };
+  }
+}
+
+GAMES[TangkapBuah.info.id] = TangkapBuah;

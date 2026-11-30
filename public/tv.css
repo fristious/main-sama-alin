@@ -357,3 +357,110 @@ html {
   inset: 0;
   pointer-events: none;
 }
+
+/* ---------- Tangkap Buah ---------- */
+#fruit {
+  position: fixed;
+  inset: 0;
+}
+
+.fruit-stage {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #8fd3ff, #dff4ff 70%, #8fd16a 70%);
+}
+
+.fruit-stage canvas {
+  display: block;
+}
+
+.fruit-hud {
+  position: absolute;
+  top: 3vh;
+  left: 3vw;
+  right: 3vw;
+  display: flex;
+  align-items: center;
+  gap: 1.5vw;
+  pointer-events: none;
+}
+
+.fruit-scores {
+  display: flex;
+  gap: 1vw;
+  margin-left: auto;
+}
+
+.fruit-scores .chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.25em 0.8em 0.25em 0.35em;
+  font-size: 1.6rem;
+  font-weight: 800;
+  box-shadow: var(--shadow), inset 0 -5px 0 var(--c);
+}
+
+.fruit-scores .chip .emo {
+  font-size: 2.2rem;
+}
+
+.fruit-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(43, 33, 64, 0.25);
+}
+
+.fruit-card {
+  padding: 4vh 4vw;
+  text-align: center;
+  max-width: 70vw;
+}
+
+.fruit-title {
+  font-size: 4.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.fruit-how {
+  font-size: 1.9rem;
+  margin: 1.5vh 0 3vh;
+}
+
+.fruit-ready {
+  display: flex;
+  justify-content: center;
+  gap: 1.4vw;
+  flex-wrap: wrap;
+}
+
+.fruit-ready .who {
+  position: relative;
+  font-size: 4.4rem;
+  opacity: 0.35;
+  transition: opacity 0.3s;
+}
+
+.fruit-ready .who.ok {
+  opacity: 1;
+}
+
+.fruit-ready .who .tick {
+  position: absolute;
+  right: -0.4em;
+  bottom: -0.2em;
+  font-size: 2rem;
+}
+
+.fruit-wait {
+  font-size: 1.6rem;
+  color: var(--muted);
+  margin: 2vh 0 0;
+}

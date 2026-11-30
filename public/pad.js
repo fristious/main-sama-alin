@@ -73,7 +73,8 @@
   }
 
   function onEvent(e) {
-    if (e.t === "correct") buzz([30, 40, 30]);
+    if (e.t === "caught") buzz(e.pts > 1 ? [30, 30, 30, 30, 60] : 25);
+    else if (e.t === "correct") buzz([30, 40, 30]);
     else if (e.t === "wrong") buzz(120);
   }
 
@@ -132,21 +133,160 @@
     history.replaceState(null, "", `${BASE}?r=${code}`);
     connect();
   };
-  $("start-go").onclick = () => {
-    buzz(30);
-    send({ t: "start" });
-  };
+  document.querySelectorAll(".game-pick").forEach((b) => {
+    b.onclick = () => {
+      buzz(30);
+      send({ t: "start", game: b.dataset.game });
+    };
+  });
   $("again-go").onclick = () => {
     buzz(30);
     send({ t: "start" });
   };
   $("lobby-go").onclick = () => send({ t: "lobby" });
 
+
+  // ---------- Tangkap Buah: sensor kemiringan / geser jari ----------
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const RANGE = 5.6; // m/s² gravitasi samping ≈ miring 35° = ujung lintasan
+  let motion = { on: false, mode: localStorage.getItem("msa-mode") || "tilt", offset: 0, dir: IOS ? 1 : -1, raw: 0, x: 0, lastSent: 0, sentX: 9, gotEvent: false };
+  if (localStorage.getItem("msa-flip") === "1") motion.dir *= -1;
+  let wakeLock = null;
+
+  function onMotion(e) {
+    const g = e.accelerationIncludingGravity;
+    if (!g || g.x == null) return;
+    motion.gotEvent = true;
+    motion.raw = g.x;
+    if (motion.mode !== "tilt") return;
+    setX(((g.x - motion.offset) / RANGE) * motion.dir);
+  }
+  function setX(x) {
+    x = Math.max(-1, Math.min(1, x));
+    motion.x = x;
+    $("fp-dot").style.left = `calc(${((x + 1) / 2) * 100}% - 16px)`;
+    const now = Date.now();
+    if (now - motion.lastSent > 40 && Math.abs(x - motion.sentX) > 0.01) {
+      motion.lastSent = now;
+      motion.sentX = x;
+      send({ t: "move", x: Math.round(x * 1000) / 1000 });
+    }
+  }
+  async function startMotion() {
+    if (motion.on) return true;
+    if (!window.isSecureContext || !("DeviceMotionEvent" in window)) return false;
+    try {
+      if (typeof DeviceMotionEvent.requestPermission === "function") {
+        const r = await DeviceMotionEvent.requestPermission(); // iPhone: harus dari ketukan
+        if (r !== "granted") return false;
+      }
+    } catch {
+      return false;
+    }
+    window.addEventListener("devicemotion", onMotion);
+    motion.on = true;
+    return true;
+  }
+  function stopMotion() {
+    if (motion.on) window.removeEventListener("devicemotion", onMotion);
+    motion.on = false;
+    wakeLock?.release?.().catch(() => {});
+    wakeLock = null;
+  }
+  async function keepAwake() {
+    try {
+      if (!wakeLock && navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen");
+    } catch {
+      /* tidak didukung: tidak apa-apa */
+    }
+  }
+  function calibrate() {
+    motion.offset = motion.raw;
+    setX(0);
+  }
+  function setMode(mode) {
+    motion.mode = mode;
+    localStorage.setItem("msa-mode", mode);
+    $("fp-drag").classList.toggle("hidden", mode !== "drag");
+    $("fp-hint").textContent = mode === "drag" ? "Geser jari ke kiri dan kanan!" : "Miringkan HP ke kiri dan kanan!";
+    $("fp-mode").textContent = mode === "drag" ? "Pakai miring" : "Pakai jari";
+    $("fp-center").classList.toggle("hidden", mode === "drag");
+  }
+
+  $("fr-ready").onclick = async () => {
+    buzz(30);
+    const ok = motion.mode === "tilt" ? await startMotion() : false;
+    keepAwake();
+    if (motion.mode === "tilt" && !ok) {
+      toast("Sensor gerak tidak bisa dipakai, pakai geser jari ya", 4000);
+      setMode("drag");
+    } else if (ok) {
+      // tunggu data sensor pertama, lalu jadikan posisi sekarang sebagai titik tengah
+      setTimeout(() => {
+        if (!motion.gotEvent) {
+          toast("Sensor gerak tidak merespons, pakai geser jari ya", 4000);
+          setMode("drag");
+        } else calibrate();
+      }, 600);
+    }
+    send({ t: "ready" });
+  };
+  $("fp-center").onclick = () => {
+    calibrate();
+    buzz(20);
+  };
+  $("fp-mode").onclick = async () => {
+    if (motion.mode === "drag") {
+      if (await startMotion()) {
+        setMode("tilt");
+        setTimeout(calibrate, 300);
+      } else toast("Sensor gerak tidak tersedia di HP ini");
+    } else setMode("drag");
+  };
+  // Tekan lama "Tengahkan" = balik arah miring (kalau keranjang bergerak terbalik)
+  let flipTimer = 0;
+  $("fp-center").addEventListener("pointerdown", () => {
+    flipTimer = setTimeout(() => {
+      motion.dir *= -1;
+      localStorage.setItem("msa-flip", localStorage.getItem("msa-flip") === "1" ? "0" : "1");
+      toast("Arah miring dibalik");
+      buzz([20, 40, 20]);
+    }, 900);
+  });
+  $("fp-center").addEventListener("pointerup", () => clearTimeout(flipTimer));
+  const drag = $("fp-drag");
+  const dragMove = (e) => {
+    if (motion.mode !== "drag") return;
+    const r = drag.getBoundingClientRect();
+    setX(((e.clientX - r.left) / r.width) * 2 - 1);
+  };
+  drag.addEventListener("pointerdown", (e) => {
+    drag.setPointerCapture(e.pointerId);
+    dragMove(e);
+  });
+  drag.addEventListener("pointermove", dragMove);
+
+  function renderFruit(phase, v, mine) {
+    if (phase === "intro") {
+      $("fr-ready").classList.toggle("hidden", v.ready);
+      $("fr-waiting").classList.toggle("hidden", !v.ready);
+      return show("s-fruit-ready");
+    }
+    setMode(motion.mode);
+    setEmo($("fp-avatar"), mine.avatar);
+    $("fp-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    if (phase === "go") $("fp-hint").textContent = "Siap-siap… lihat TV!";
+    keepAwake();
+    show("s-fruit-play");
+  }
+
   // ---------- tampilan ----------
   let lastKey = "";
   function render() {
     const { phase, players, view } = state;
     const mine = players.find((p) => p.pid === pid) || me;
+    if (state.gameId === "tangkap-buah" && ["intro", "go", "play"].includes(phase)) return renderFruit(phase, view, mine);
+    if (phase !== "go" && phase !== "play") stopMotion();
     if (phase === "lobby") {
       setEmo($("me-avatar"), mine.avatar);
       $("me-name").textContent = mine.name;

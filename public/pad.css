@@ -243,3 +243,86 @@ body {
   font-weight: 700;
   text-align: center;
 }
+
+/* pilih game */
+.game-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.game-pick {
+  appearance: none;
+  border: 0;
+  border-radius: 26px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 7px 0 #e3d6c4;
+  padding: 16px 8px 14px;
+  font: 800 1.2rem var(--font);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.game-pick .emoji {
+  font-size: 3.6rem;
+}
+
+.game-pick:active {
+  transform: translateY(4px);
+}
+
+/* Tangkap Buah */
+.fruit-big {
+  font-size: 7rem;
+  animation: bounce 1.2s ease-in-out infinite;
+}
+
+.tilt-bar {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 3px 8px rgba(43, 33, 64, 0.12);
+}
+
+.tilt-dot {
+  position: absolute;
+  top: 6px;
+  left: calc(50% - 16px);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--pop-ink);
+  transition: left 0.06s linear;
+}
+
+.drag-pad {
+  width: 100%;
+  height: 34vh;
+  border-radius: 28px;
+  background: #fff;
+  border: 4px dashed #e3d6c4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--muted);
+  touch-action: none;
+}
+
+.fp-tools {
+  display: flex;
+  gap: 10px;
+}
+
+.btn.small {
+  font-size: 1rem;
+  padding: 0.5em 1em;
+}

@@ -90,7 +90,8 @@ class Room {
   onTv(m) {
     if (!m) return;
     if (m.t === "start") this.start(m.game);
-    if (m.t === "lobby") this.toLobby();
+    else if (m.t === "lobby") this.toLobby();
+    else this.game?.onTv?.(m);
   }
 
   onPad(ws, m) {
@@ -122,6 +123,7 @@ class Room {
     for (const p of this.players.values()) p.stars = 0;
     this.game?.stop?.();
     this.game = new G(this);
+    this.game.init();
   }
 
   toLobby() {
@@ -160,6 +162,11 @@ class Room {
 
   padEvent(p, ev) {
     send(p.ws, { t: "event", ev });
+  }
+
+  /** Pesan cepat ke TV tanpa membungkus (mis. masukan kemiringan HP, puluhan kali per detik). */
+  sendTv(obj) {
+    send(this.tv, obj);
   }
 }
 

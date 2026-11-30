@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   // Jalur dasar (mis. "/alin/" di fristious.my.id, "/" di jaringan rumah): semua alamat relatif terhadapnya.
   const BASE = location.pathname.replace(/[^/]*$/, "");
-  const screens = ["lobby", "intro", "play", "end"];
+  const screens = ["lobby", "intro", "play", "fruit", "end"];
   let ws = null;
   let room = null; // {code, joinUrl, qr}
   let state = null;
@@ -69,6 +69,8 @@
     answered: () => tone(1200, 0, 0.1, "sine", 0.12),
     reveal: () => [784, 988, 1175].forEach((f, i) => tone(f, i * 0.09, 0.3, "sine", 0.25)),
     end: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.4, "triangle", 0.3)),
+    catch1: () => [880, 1320].forEach((f, i) => tone(f, i * 0.05, 0.12, "triangle", 0.18)),
+    catch3: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.06, 0.2, "triangle", 0.25)),
   };
 
   // ---------- koneksi ----------
@@ -96,6 +98,7 @@
       state = m;
       render();
     } else if (m.t === "event") onEvent(m.ev);
+    else if (m.t === "input") window.FruitGame && FruitGame.input(m.pid, m.x);
   }
 
   function onEvent(e) {
@@ -132,7 +135,12 @@
 
   function render() {
     const { phase, players, view } = state;
-    if (phase === "lobby") {
+    const fruitGame = state.gameId === "tangkap-buah" && ["intro", "go", "play"].includes(phase);
+    if (!fruitGame && lastPhase === "play" && window.FruitGame) FruitGame.stop();
+    if (fruitGame) {
+      show("fruit");
+      renderFruit(phase, players, view);
+    } else if (phase === "lobby") {
       show("lobby");
       const grid = $("lobby-players");
       grid.replaceChildren(...players.map((p) => pcard(p)));
@@ -156,6 +164,76 @@
     }
     lastPhase = phase;
     checkSound();
+  }
+
+
+  // ---------- Tangkap Buah ----------
+  let fruitTimer = 0;
+  function renderFruit(phase, players, v) {
+    const stage = $("fruit-stage");
+    FruitGame.mount(stage, players, {
+      onCatch: (pid, pts) => {
+        send({ t: "catch", pid, pts });
+        (pts > 1 ? sfx.catch3 : sfx.catch1)();
+      },
+      onReady: () => send({ t: "arena" }),
+    });
+    FruitGame.setPlayers(players);
+    // papan skor
+    $("fruit-scores").replaceChildren(
+      ...players.map((p) => {
+        const c = document.createElement("div");
+        c.className = "chip";
+        c.style.setProperty("--c", p.color);
+        c.innerHTML = `${emo(p.avatar)}<span>${p.stars}</span>`;
+        return c;
+      }),
+    );
+    const overlay = $("fruit-overlay");
+    if (phase === "intro") {
+      overlay.classList.remove("hidden");
+      $("fruit-count").textContent = "";
+      $("fruit-wait").classList.remove("hidden");
+      $("fruit-ready").replaceChildren(
+        ...players.map((p) => {
+          const d = document.createElement("div");
+          const ok = v.ready.includes(p.pid);
+          d.className = `who${ok ? " ok" : ""}`;
+          d.innerHTML = `${emo(p.avatar)}${ok ? `<span class="tick">${emo("✋")}</span>` : ""}`;
+          return d;
+        }),
+      );
+      $("fruit-time").textContent = v.arenaReady ? "Siap-siap…" : "Menyiapkan arena…";
+      $("fruit-wait").innerHTML = v.arenaReady || players.some((p) => !v.ready.includes(p.pid)) ? "Tekan <b>Siap</b> di HP" : "Menyiapkan arena…";
+    } else if (phase === "go") {
+      overlay.classList.remove("hidden");
+      $("fruit-wait").classList.add("hidden");
+      if (lastPhase !== "go") {
+        const el = $("fruit-count");
+        let n = 3;
+        const step = () => {
+          el.innerHTML = `<span>${n > 0 ? n : "Ayo!"}</span>`;
+          n > 0 ? sfx.tick() : sfx.go();
+          if (n-- > 0) setTimeout(step, 900);
+        };
+        step();
+      }
+    } else if (phase === "play") {
+      overlay.classList.add("hidden");
+      if (lastPhase !== "play") {
+        FruitGame.start();
+        const end = Date.now() + (v.endsIn ?? 60000);
+        clearInterval(fruitTimer);
+        const tickTime = () => {
+          const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+          $("fruit-time").textContent = `Sisa ${left} detik`;
+          if (left <= 5 && left > 0) sfx.tick();
+          if (left <= 0) clearInterval(fruitTimer);
+        };
+        tickTime();
+        fruitTimer = setInterval(tickTime, 1000);
+      }
+    }
   }
 
   function countdown() {
@@ -269,4 +347,6 @@
   show("lobby");
   connect();
   setTimeout(checkSound, 1500);
+  // Unduh Phaser di latar setelah lobi tampil (untuk Tangkap Buah)
+  setTimeout(() => window.FruitGame && FruitGame.preload(), 3000);
 })();
