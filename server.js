@@ -1,0 +1,99 @@
+// Main sama Alin: server game keluarga. TV membuka /tv (layar permainan), HP membuka / (stik).
+// Di internet lewat https://fristious.my.id/alin/ (Caddy membuang awalan /alin); semua alamat di halaman relatif.
+// Satu proses Node: berkas statis + WebSocket /ws. Semua keadaan permainan ada di memori (ruang hilang saat restart).
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { networkInterfaces } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import QRCode from "qrcode";
+import { WebSocketServer } from "ws";
+import { createRoom, rooms } from "./game/room.js";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.join(ROOT, "public");
+const PORT = Number(process.env.PORT ?? 3090);
+// Alamat yang dipakai di kode QR (harus bisa dibuka HP di Wi-Fi rumah).
+const PUBLIC_URL = (process.env.PUBLIC_URL ?? `http://${lanIp()}:${PORT}`).replace(/\/$/, "");
+
+function lanIp() {
+  for (const list of Object.values(networkInterfaces())) {
+    for (const a of list ?? []) if (a.family === "IPv4" && !a.internal && a.address.startsWith("192.168.")) return a.address;
+  }
+  return "localhost";
+}
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".m4a": "audio/mp4", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json",
+  ".apk": "application/vnd.android.package-archive", ".woff2": "font/woff2",
+};
+
+async function serveFile(res, file, extraHeaders = {}) {
+  try {
+    const st = await stat(file);
+    if (!st.isFile()) throw new Error("bukan berkas");
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": "no-cache", ...extraHeaders });
+    res.end(await readFile(file));
+  } catch {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Tidak ditemukan");
+  }
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", "http://x");
+  const p = url.pathname;
+  if (p === "/" || p === "/main") return serveFile(res, path.join(PUBLIC, "pad.html"));
+  if (p === "/tv") return serveFile(res, path.join(PUBLIC, "tv.html"));
+  if (p === "/qr.svg") {
+    const room = url.searchParams.get("r") ?? "";
+    const svg = await QRCode.toString(`${PUBLIC_URL}/?r=${encodeURIComponent(room)}`, { type: "svg", margin: 1, color: { dark: "#2b2140", light: "#ffffff" } });
+    res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
+    return res.end(svg);
+  }
+  if (p === "/health") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+  }
+  // Berkas statis lain di public/ (tanpa keluar dari folder)
+  const file = path.normalize(path.join(PUBLIC, p));
+  if (!file.startsWith(PUBLIC + path.sep)) {
+    res.writeHead(403);
+    return res.end();
+  }
+  return serveFile(res, file);
+});
+
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024 });
+wss.on("connection", (ws, req) => {
+  const q = new URL(req.url ?? "/", "http://x").searchParams;
+  ws.isAlive = true;
+  ws.on("pong", () => (ws.isAlive = true));
+  if (q.get("role") === "tv") {
+    // TV: pakai ruang lama bila kodenya masih ada (TV dimuat ulang), selain itu buat ruang baru.
+    const room = rooms.get((q.get("room") ?? "").toUpperCase()) ?? createRoom(PUBLIC_URL);
+    room.attachTv(ws);
+  } else {
+    const room = rooms.get((q.get("room") ?? "").toUpperCase());
+    if (!room) {
+      ws.send(JSON.stringify({ t: "error", code: "no-room", msg: "Ruang tidak ditemukan. Pindai lagi kode QR di TV." }));
+      return ws.close();
+    }
+    room.attachPad(ws, q.get("pid") ?? "");
+  }
+});
+
+// Putuskan koneksi mati (HP tidur, Wi-Fi putus) supaya pemain tampil "terputus" di TV.
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) {
+      ws.terminate();
+      continue;
+    }
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 15000);
+
+server.listen(PORT, () => console.log(`Main sama Alin di ${PUBLIC_URL} (TV: ${PUBLIC_URL}/tv)`));

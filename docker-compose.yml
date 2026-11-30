@@ -1,0 +1,13 @@
+# Main sama Alin: game keluarga di TV, HP sebagai stik. TV: https://fristious.my.id/alin/tv (rumah: http://192.168.1.99:3090/tv), HP: pindai QR di TV.
+services:
+  game:
+    build: .
+    image: main-sama-alin
+    container_name: main-sama-alin
+    restart: unless-stopped
+    ports:
+      - "3090:3090"
+    environment:
+      PUBLIC_URL: https://fristious.my.id/alin   # alamat di kode QR
+      TZ: Asia/Jakarta
+    mem_limit: 128m
