@@ -5,7 +5,8 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 
 ## Cara pakai
 
-- **TV:** buka `https://fristious.my.id/main/tv`. Muncul logo, kode ruang 4 huruf, dan QR.
+- **TV (di rumah, disarankan):** buka `https://main.fristious.my.id/tv`. Semua lalu lintas tetap di Wi-Fi rumah (tanpa Cloudflare), tetap HTTPS jadi sensor miring HP jalan. Alternatif dari mana saja: `https://fristious.my.id/main/tv` (lewat internet/Cloudflare, lebih lambat).
+- **TV:** alamat mana pun, QR selalu menunjuk `https://main.fristious.my.id/?r=KODE` (PUBLIC_URL). Muncul logo, kode ruang 4 huruf, dan QR.
 - **HP:** pindai QR, atau buka `https://fristious.my.id/main/` lalu masukkan kode. Pilih hewan dan nama (tombol cepat: Alin, Papa, Mama, Tia, Uti, Akung).
 - **Pilih game:** di lobi HP. Remote TV: tombol OK memulai game.
 - **Batas:** maksimal 8 pemain per ruang, 20 ruang. Tidak perlu login myhome.
@@ -65,6 +66,10 @@ docker compose up -d --build        # container main-sama-alin, port 3090, PUBLI
 curl -s localhost:3090/health
 ```
 
+- **Lokal HTTPS (sejak 2026-12-01):** DNS Cloudflare `main.fristious.my.id` A → 192.168.1.99 (tidak di-proxy, hanya terjangkau dari rumah).
+  - Caddy di `~/edge-proxy` kini image `caddy-cloudflare:2.11` (Dockerfile.caddy, modul caddy-dns/cloudflare); sertifikat Let's Encrypt via DNS-01.
+  - Token Cloudflare (Zone DNS Edit, hanya fristious.my.id): `~/.cloudflare_dns_token`, disalin ke `~/edge-proxy/.env` sebagai CF_API_TOKEN.
+  - Situs itu menolak alamat IP non-LAN/non-Tailscale (403).
 - **Internet:** edge proxy `~/edge-proxy/Caddyfile`:
   - `handle_path /main/*` → `127.0.0.1:3090`;
   - `/alin*` dialihkan ke `/main`.

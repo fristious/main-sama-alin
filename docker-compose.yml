@@ -8,6 +8,6 @@ services:
     ports:
       - "3090:3090"
     environment:
-      PUBLIC_URL: https://fristious.my.id/main   # alamat di kode QR
+      PUBLIC_URL: https://main.fristious.my.id
       TZ: Asia/Jakarta
     mem_limit: 128m
