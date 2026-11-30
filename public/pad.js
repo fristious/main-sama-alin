@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const BASE = location.pathname.replace(/[^/]*$/, "");
-  const NAMES = ["Alin", "Ayah", "Bunda", "Kakak", "Kakek", "Nenek"];
+  const NAMES = ["Alin", "Papa", "Mama", "Tia", "Uti", "Akung"];
   const params = new URLSearchParams(location.search);
   let code = (params.get("r") || localStorage.getItem("msa-code") || "").toUpperCase();
   let pid = localStorage.getItem(`msa-pid-${code}`) || "";

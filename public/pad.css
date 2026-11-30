@@ -24,31 +24,31 @@ body {
 }
 
 .logo {
-  margin: 1vh 0 0;
-  font-size: 2.3rem;
-  font-weight: 800;
-  line-height: 1;
-  text-align: center;
+  margin: 0;
+  line-height: 0;
+  width: 100%;
 }
 
-.logo.small {
-  font-size: 1.7rem;
+.logo .logo-img {
+  width: 100%;
+  max-height: 34vh;
+  object-fit: contain;
 }
 
-.logo .alin {
-  color: var(--pop-ink);
+.logo.small .logo-img {
+  max-height: 20vh;
 }
 
 .lead {
   margin: 0;
   font-size: 1.3rem;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--on-bg-muted);
 }
 
 .lead.big {
   font-size: 2rem;
-  color: var(--ink);
+  color: var(--on-bg);
 }
 
 .btn.big {
@@ -125,6 +125,7 @@ body {
 
 .name-input {
   width: 100%;
+  color: var(--ink);
   font: 700 1.3rem var(--font);
   text-align: center;
   border: 3px solid #e3d6c4;
@@ -214,13 +215,13 @@ body {
 .r-answer {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--on-bg-muted);
 }
 
 .e-stars {
   font-size: 2.8rem;
   font-weight: 800;
-  color: #c98a00;
+  color: var(--sun);
 }
 
 .end-buttons {

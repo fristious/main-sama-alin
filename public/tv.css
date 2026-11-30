@@ -36,19 +36,18 @@ html {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4vh;
+  gap: 2vh;
 }
 
 .logo {
   margin: 0;
-  font-size: 4.4rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  line-height: 0;
 }
 
-.logo .alin {
-  color: var(--pop-ink);
+.logo .logo-img {
+  width: 100%;
+  max-height: 38vh;
+  object-fit: contain;
 }
 
 .join {
@@ -59,8 +58,8 @@ html {
 }
 
 #qr {
-  width: 34vh;
-  height: 34vh;
+  width: 30vh;
+  height: 30vh;
   border-radius: 18px;
   background: #fff;
 }
@@ -81,10 +80,10 @@ html {
 }
 
 .url {
-  font-size: 1.3rem;
+  font-size: 1.25rem;
   font-weight: 700;
   margin-bottom: 1vh !important;
-  word-break: break-all;
+  white-space: nowrap;
 }
 
 .code {
@@ -116,6 +115,7 @@ html {
 
 .pcard {
   background: var(--card);
+  color: var(--ink);
   border-radius: 24px;
   /* garis warna pemain di bawah kartu (inset, mengikuti sudut bulat) */
   box-shadow: inset 0 -8px 0 var(--c, var(--pop)), var(--shadow);
@@ -145,24 +145,24 @@ html {
 }
 
 .slot {
-  border: 4px dashed rgba(43, 33, 64, 0.15);
+  border: 4px dashed rgba(255, 255, 255, 0.18);
   border-radius: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(43, 33, 64, 0.25);
+  color: rgba(255, 255, 255, 0.3);
   font-size: 3rem;
   min-height: 16vh;
 }
 
 .hint {
   font-size: 1.6rem;
-  color: var(--muted);
+  color: var(--on-bg-muted);
   margin: 4vh 0 0;
 }
 
 .hint b {
-  color: var(--ink);
+  color: var(--on-bg);
 }
 
 /* ---------- pembuka ---------- */
@@ -179,14 +179,14 @@ html {
 
 .sub {
   font-size: 2rem;
-  color: var(--muted);
+  color: var(--on-bg-muted);
   margin: 0;
 }
 
 .countdown {
   font-size: 8rem;
   font-weight: 800;
-  color: var(--pop-ink);
+  color: var(--sun);
   height: 10rem;
   margin-top: 2vh;
 }
@@ -211,6 +211,7 @@ html {
   font-size: 1.8rem;
   font-weight: 800;
   background: var(--card);
+  color: var(--ink);
   border-radius: 999px;
   padding: 0.3em 0.9em;
   box-shadow: var(--shadow);
@@ -220,7 +221,7 @@ html {
 .timer {
   flex: 1;
   height: 2.4vh;
-  background: rgba(43, 33, 64, 0.1);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -264,7 +265,7 @@ html {
   font-size: 4.2rem;
   font-weight: 800;
   min-height: 5.4rem;
-  color: var(--pop-ink);
+  color: var(--sun);
 }
 
 .players-row {

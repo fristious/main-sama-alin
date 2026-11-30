@@ -1,5 +1,5 @@
 // Main sama Alin: server game keluarga. TV membuka /tv (layar permainan), HP membuka / (stik).
-// Di internet lewat https://fristious.my.id/alin/ (Caddy membuang awalan /alin); semua alamat di halaman relatif.
+// Di internet lewat https://fristious.my.id/main/ (Caddy membuang awalan /main); semua alamat di halaman relatif.
 // Satu proses Node: berkas statis + WebSocket /ws. Semua keadaan permainan ada di memori (ruang hilang saat restart).
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
