@@ -1,0 +1,86 @@
+# Main sama Alin: catatan proyek
+
+Game keluarga di TV, dikendalikan dengan HP. Ramah anak (Alin ikut main): gambar besar, tanpa membaca, tanpa nilai minus.
+Dimulai 2026-12-01. Proyek terpisah dari myhome.
+
+## Cara pakai
+
+- **TV:** buka `https://fristious.my.id/main/tv`. Muncul logo, kode ruang 4 huruf, dan QR.
+- **HP:** pindai QR, atau buka `https://fristious.my.id/main/` lalu masukkan kode. Pilih hewan dan nama (tombol cepat: Alin, Papa, Mama, Tia, Uti, Akung).
+- **Pilih game:** di lobi HP. Remote TV: tombol OK memulai game.
+- **Batas:** maksimal 8 pemain per ruang, 20 ruang. Tidak perlu login myhome.
+- **Alamat lokal:** `http://192.168.1.99:3090` (tanpa HTTPS, jadi sensor miring HP tidak jalan; otomatis pakai geser jari).
+
+## Status (per 2026-12-01)
+
+| Bagian | Status |
+| --- | --- |
+| Kerangka (ruang, pemain, QR, sambung ulang, logo, tema ceria) | Selesai, berjalan |
+| Game 1: **Tebak Hewan** | Selesai, diuji di browser uji |
+| Game 2: **Tangkap Buah** (miring HP / geser jari) | Selesai, diuji di browser uji |
+| Uji di HP sungguhan (ROG Phone 3, iPhone 15 Pro) | **Belum** |
+| Uji di TV sungguhan (Mi TV Stick, STB IndiHome, Hisense) | **Belum** |
+
+## Yang perlu dilanjutkan
+
+1. Uji Tangkap Buah di HP sungguhan:
+   - Arah miring benar? (Tahan lama "Tengahkan" untuk membalik arah.)
+   - Kepekaan: sekarang ±35° = ujung layar (`RANGE = 5.6` di `public/pad.js`).
+2. Uji kelancaran Phaser di browser TV.
+3. Kemudahan untuk Alin. Penyetelan ada di `public/tv-fruit.js`:
+   - lebar keranjang: `BASKET_W 190`;
+   - kecepatan jatuh: `250+170t`;
+   - jarak muncul buah: `(1150-500t)/crowd`;
+   - peluang bintang emas: 7%.
+4. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
+
+## Struktur
+
+```
+server.js            HTTP + WebSocket /ws; / = HP (pad.html), /tv = TV, /qr.svg?r=KODE, /health
+game/room.js         Ruang: pemain, fase, siaran keadaan (TV dapat tvView, tiap HP padView)
+game/games.js        Daftar game (GAMES). Kelas game: static info, constructor(room), init(), onPad, onTv?, tvView, padView, stop
+public/tv.*          Layar TV (lobi, intro, soal, buah, akhir); Web Audio sfx
+public/tv-fruit.js   Arena Phaser Tangkap Buah (FruitGame: preload/mount/start/stop/input/debug)
+public/pad.*         Layar HP (kode, gabung, lobi pilih game, soal, siap/main buah, akhir)
+public/emoji.js      Emoji sebagai gambar Twemoji (public/emoji/*.svg) agar tampil di TV tanpa font emoji
+public/sounds/       Suara hewan (dari rekaman Rumah 3D myhome)
+public/vendor/       phaser.min.js 3.80.1
+assets/              Logo asli (logo-transparan.png) -> public/logo.webp & logo.png
+```
+
+**Protokol penting:**
+- Server ke TV dan HP: `{t:"state", phase, gameId, players, view}`, dan `{t:"event", ev}` untuk bunyi atau getar.
+- Tangkap Buah:
+  - HP mengirim `{t:"ready"}` dan `{t:"move", x:-1..1}`;
+  - server meneruskan ke TV `{t:"input", pid, x}`;
+  - TV melapor `{t:"arena"}` saat siap dan `{t:"catch", pid, pts}`;
+  - fase: intro (Siap) → go 3,5 dtk → play 60 dtk → end.
+
+## Menjalankan dan deploy
+
+```bash
+cd ~/main-sama-alin
+docker compose up -d --build        # container main-sama-alin, port 3090, PUBLIC_URL=https://fristious.my.id/main
+curl -s localhost:3090/health
+```
+
+- **Internet:** edge proxy `~/edge-proxy/Caddyfile`:
+  - `handle_path /main/*` → `127.0.0.1:3090`;
+  - `/alin*` dialihkan ke `/main`.
+- **Git:** repo lokal tanpa remote (identitas `fristious@localhost`).
+- **Semua alamat di halaman relatif** (`BASE` = folder dari `location.pathname`), supaya jalan di `/main/` maupun di LAN.
+
+## Uji
+
+- Browser uji: Playwright dari cache npx.
+  - `NODE_PATH=/home/fristious/.npm/_npx/e41f203b7505f1fb/node_modules`;
+  - chromium dengan `--use-gl=swiftshader`.
+- Browser headless menjalankan Phaser sekitar 2 fps dan memperlambat tab latar. Bawa tab TV ke depan; loop game memakai waktu nyata.
+- Jangan pakai `pkill -f` dari shell yang sama: perintahnya ikut mematikan shell itu sendiri.
+
+## Catatan
+
+- **01:00–05:00 situs lambat** karena sinkron foto Immich memakai seluruh unggahan. Itu bukan bug game.
+- **Cache:** aset besar (vendor, emoji, sounds, logo) disimpan browser 30 hari; halaman dan skrip `no-cache`.
+- **Tema:** krem ceria disengaja, atas pilihan pengguna. Temuan "cream palette" dari impeccable diabaikan (`.impeccable/config.json`).
