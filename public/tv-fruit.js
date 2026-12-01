@@ -11,7 +11,10 @@
   const FRUITS = ["🍎", "🍌", "🍊", "🍉", "🍇", "🍓", "🍐", "🍑", "🍏", "🥭"];
   const GOLD = "🌟";
   // Alin berlari bolak-balik di bukit di belakang keranjang; melompat saat ada bintang emas tertangkap
-  const ALIN_POSES = ["idle", "run-1", "jump-3", "sorak"];
+  const ALIN_POSES = ["idle", "jump-3", "sorak"];
+  // Siklus lari 16 frame (assets/alin/run-sheet.png -> alin/run-strip.webp, tools/potong_lari.py)
+  const RUN_FW = 223;
+  const RUN_FH = 250;
   const ALIN_FEET = GROUND - 40;
   const ALIN_H = 190;
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
@@ -48,6 +51,7 @@
       preload() {
         for (const e of [...FRUITS, GOLD]) this.load.svg(`f-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 120, height: 120 });
         for (const p of ALIN_POSES) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
+        this.load.spritesheet("alin-run", `${BASE}alin/run-strip.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
       }
 
@@ -98,6 +102,7 @@
       }
 
       makeAlin() {
+        this.anims.create({ key: "alin-lari", frames: this.anims.generateFrameNumbers("alin-run", { start: 0, end: 15 }), frameRate: 18, repeat: -1 });
         const a = this.add.sprite(W * 0.3, ALIN_FEET, "alin-idle").setOrigin(0.5, 1);
         a.dir = 1;
         a.busy = false; // sedang melompat/bersorak
@@ -110,6 +115,12 @@
       /** Ganti gambar Alin dengan tinggi tetap (tiap pose berbeda ukuran). */
       alinPose(pose) {
         const a = this.alin;
+        if (pose === "run") {
+          if (!a.anims.isPlaying) a.play("alin-lari");
+          a.setScale((ALIN_H * 1.05) / RUN_FH);
+          return;
+        }
+        a.anims.stop();
         if (a.texture.key !== `alin-${pose}`) a.setTexture(`alin-${pose}`);
         const h = a.frame.realHeight || a.height;
         a.setScale(ALIN_H / h);
@@ -140,15 +151,13 @@
           a.rotation = 0;
           return;
         }
-        // lari: satu pose lari + pantulan langkah dan sedikit miring (lembar sprite tidak punya siklus lari yang jelas)
-        this.alinPose("run-1");
+        this.alinPose("run");
         a.x += a.dir * 230 * dt;
         if (a.x > W - 300) a.dir = -1;
         if (a.x < 300) a.dir = 1;
         a.setFlipX(a.dir < 0); // gambar lari menghadap kanan
-        a.step = (a.step || 0) + dt * 11;
-        a.y = ALIN_FEET - Math.abs(Math.sin(a.step)) * 16;
-        a.rotation = a.dir * (0.05 + Math.sin(a.step * 2) * 0.03);
+        a.y = ALIN_FEET;
+        a.rotation = 0;
       }
 
       makeBasket(p, index, total) {

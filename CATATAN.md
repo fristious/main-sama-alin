@@ -29,7 +29,9 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 - Memotong ulang: `tools/potong_sprite.py` (kotak per pose di `CROPS`, batas digeser ke celah antar sprite, potongan tetangga dibuang;
   `ERODE=6` untuk frame lari/jalan yang berdempetan) lalu `tools/ekspor_sprite.py`. Dijalankan di container Python + Pillow/SciPy
   (image lokal `msa-rembg`): `docker run --rm -v ~/main-sama-alin/assets/alin:/w -v ~/main-sama-alin/public:/p -v ~/main-sama-alin/tools:/s msa-rembg python /s/potong_sprite.py`.
-- Frame lari/jalan di lembar hampir sama semua, jadi animasi lari = `run-1` + pantulan (bukan siklus frame).
+- Animasi lari di arena: lembar terpisah `assets/alin/run-sheet.png` (4×4 = 16 frame, transparan, dari pengguna) →
+  `tools/potong_lari.py` → `public/alin/run-strip.webp` (satu baris, frame 223×250, kaki rata bawah, kepala di tengah);
+  Phaser `load.spritesheet` + anim `alin-lari` 18 fps, dibalik (flipX) saat berlari ke kiri.
 - Dipakai di: TV lobi (melambai + balon kata, melompat saat pemain masuk), pembuka Tebak Hewan (kaca pembesar),
   soal (bingung) / jawaban (senang atau kaget-lucu), kartu siap Tangkap Buah (jongkok → lompat), arena Phaser
   (Alin berlari bolak-balik di bukit, melompat saat bintang emas tertangkap, bersorak di akhir), layar akhir (sorak + hadiah).
