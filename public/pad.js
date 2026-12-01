@@ -26,6 +26,39 @@
   }
   const buzz = (p) => navigator.vibrate && navigator.vibrate(p);
 
+  // ---------- suara benar/salah (Web Audio; aktif setelah sentuhan pertama) ----------
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const actx = AC ? new AC() : null;
+  const sfxBuf = {};
+  async function sfxLoad(name) {
+    if (!actx) return null;
+    if (!sfxBuf[name])
+      sfxBuf[name] = fetch(`${BASE}sounds/sfx/${name}.m4a`)
+        .then((r) => r.arrayBuffer())
+        .then((b) => actx.decodeAudioData(b))
+        .catch(() => (delete sfxBuf[name], null));
+    return sfxBuf[name];
+  }
+  async function sfx(name, gain = 0.9) {
+    const b = await sfxLoad(name);
+    if (!b || actx.state !== "running") return;
+    const s = actx.createBufferSource();
+    const g = actx.createGain();
+    g.gain.value = gain;
+    s.buffer = b;
+    s.connect(g).connect(actx.destination);
+    s.start();
+  }
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      if (actx && actx.state !== "running") actx.resume();
+      sfxLoad("benar");
+      sfxLoad("salah");
+    },
+    { capture: true },
+  );
+
   // ---------- koneksi ----------
   function connect() {
     if (!code) return show("s-code");
@@ -74,8 +107,8 @@
 
   function onEvent(e) {
     if (e.t === "caught") buzz(e.pts > 1 ? [30, 30, 30, 30, 60] : 25);
-    else if (e.t === "correct") buzz([30, 40, 30]);
-    else if (e.t === "wrong") buzz(120);
+    else if (e.t === "correct") (buzz([30, 40, 30]), sfx("benar"));
+    else if (e.t === "wrong") (buzz(120), sfx("salah", 0.7));
   }
 
   // ---------- masuk ----------

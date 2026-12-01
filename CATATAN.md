@@ -50,6 +50,8 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
   lobi: "Hore, ada teman baru!" saat pemain masuk, "Pilih game" sekali per kunjungan lobi; Tangkap Buah: "Ayo tangkap buahnya!"
   saat siap, "Siap? Satu, dua, tiga… Ayo!" saat hitung mundur, "Wah, bintang emas!" (maks sekali per 6 dtk); akhir: "Hebat semua!"
   lalu "Main lagi yuk!". Kuis Pintar: suara TTS jawaban (bila ada) menunggu 2,2 dtk setelah suara Alin.
+- SFX benar/salah (ElevenLabs, 2026-12-01): `public/sounds/sfx/benar.m4a` & `salah.m4a` (cadangan `benar-2`, `salah-2`; mp3 asli di
+  `assets/elevenlabs/`). HP memutar saat pemain menjawab (event correct/wrong); TV saat reveal (benar bila ada yang benar, selain itu salah).
 - Ganti/tambah rekaman: taruh di folder NAS dengan nama yang sama, proses ulang, lalu build ulang container.
 
 ## Yang perlu dilanjutkan

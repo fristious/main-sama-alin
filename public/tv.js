@@ -185,7 +185,8 @@
       } else if (e.sound) setTimeout(() => state && state.phase === "question" && playSample(e.sound, { gain: 0.9, max: 2.5 }), 3000);
       else sfx.tick();
     } else if (e.t === "reveal") {
-      sfx.reveal();
+      // Ada yang benar: bunyi benar + konfeti; tidak ada: bunyi salah yang lembut
+      playSample(e.correct > 0 ? "sfx/benar" : "sfx/salah", { gain: e.correct > 0 ? 0.9 : 0.7 });
       if (e.correct > 0) confetti(60);
     } else if (e.t === "end") {
       sfx.end();
