@@ -118,12 +118,15 @@
       return 0;
     }
   }
-  /** Isi balon kata; bila teksnya berubah Alin mengucapkannya (voice:false = hanya tulisan). */
+  /**
+   * Isi balon kata; bila teksnya berubah Alin mengucapkannya (voice:false = hanya tulisan).
+   * Hasil: janji yang selesai saat rekaman mulai diputar (durasi detik; 0 bila tidak ada suara).
+   */
   function bubble(el, text, { voice = true } = {}) {
-    if (el.textContent === text && el.dataset.said) return;
+    if (el.textContent === text && el.dataset.said) return Promise.resolve(0);
     el.textContent = text;
     el.dataset.said = "1";
-    if (voice) alinVoice(VOICE[text]);
+    return voice ? alinVoice(VOICE[text]) : Promise.resolve(0);
   }
   let joinHold = 0; // selama "Hore, ada teman baru!" balon lobi tidak diganti
   let pilihSaid = false; // "Pilih game di HP" cukup diucapkan sekali per kunjungan lobi
@@ -316,7 +319,7 @@
     const overlay = $k("overlay");
     setAlin($k("alin"), phase === "go" ? "jump-3" : "crouch");
     // balon tanpa rekaman (mis. "Ayo balapan ke istana!") hanya tampil sebagai tulisan
-    if (phase !== "play") bubble($k("bubble"), phase === "go" ? "Siap? Satu, dua, tiga… Ayo!" : ARENA_TEXT[kind].intro);
+    const said = phase !== "play" ? bubble($k("bubble"), phase === "go" ? "Siap? Satu, dua, tiga… Ayo!" : ARENA_TEXT[kind].intro) : null;
     if (phase === "intro") {
       overlay.classList.remove("hidden");
       $k("count").textContent = "";
@@ -337,13 +340,12 @@
       $k("wait").classList.add("hidden");
       if (lastPhase !== "go") {
         const el = $k("count");
-        let n = 3;
-        const step = () => {
-          el.innerHTML = `<span>${n > 0 ? n : "Ayo!"}</span>`;
-          if (n <= 0) sfx.go(); // hitungan diucapkan Alin
-          if (n-- > 0) setTimeout(step, 900);
-        };
-        step();
+        el.textContent = "";
+        // Angka muncul tepat saat Alin mengucapkannya, dihitung dari mulainya rekaman (tanpa suara: jeda yang sama)
+        said.then(() => COUNT_AT.forEach(([at, label], i) => setTimeout(() => {
+          el.innerHTML = `<span>${label}</span>`;
+          if (i === COUNT_AT.length - 1) sfx.go();
+        }, at * 1000)));
       }
     } else if (phase === "play") {
       overlay.classList.add("hidden");
@@ -392,13 +394,18 @@
     } catch {}
   }
 
+  // Hitungan "Siap? Satu, dua, tiga… Ayo!" (sounds/alin/11-siap.m4a): detik tiap kata dalam rekaman
+  /** @type {[number, string][]} */
+  const COUNT_AT = [[1.09, "1"], [1.92, "2"], [2.8, "3"], [3.55, "Ayo!"]];
+
+  // Tebak Hewan / Kuis Pintar: hitung 1, 2, 3 (sama dengan hitungan Alin di Tangkap Buah dan Balap Putri)
   function countdown() {
     const el = $("countdown");
-    let n = 3;
+    let n = 1;
     const step = () => {
-      el.innerHTML = `<span>${n > 0 ? n : "Ayo!"}</span>`;
-      n > 0 ? sfx.tick() : sfx.go();
-      if (n-- > 0) setTimeout(step, 1000);
+      el.innerHTML = `<span>${n <= 3 ? n : "Ayo!"}</span>`;
+      n <= 3 ? sfx.tick() : sfx.go();
+      if (n++ <= 3) setTimeout(step, 1000);
     };
     el.textContent = "";
     setTimeout(step, 600);

@@ -66,7 +66,7 @@
   <section id="s-fruit-ready" class="screen center">
     <img id="fr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
     <p class="lead big">Tangkap Buah!</p>
-    <p id="fr-how" class="lead">Pegang HP seperti biasa, lalu tekan <b>Siap</b>. Miringkan HP ke kiri dan kanan untuk menggerakkan keranjang.</p>
+    <p id="fr-how" class="lead">Pegang HP dengan dua tangan, lalu tekan <b>Siap</b>. Miringkan HP ke kiri dan kanan untuk menggerakkan keranjang.</p>
     <button id="fr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
     <p id="fr-waiting" class="lead hidden">Menunggu yang lain…</p>
   </section>
@@ -84,12 +84,11 @@
     </div>
   </section>
 
-  <!-- Balap Putri: siap (putar HP mendatar) -->
+  <!-- Balap Putri: siap -->
   <section id="s-race-ready" class="screen center">
     <img id="rr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
     <p class="lead big"><span class="emoji">👸</span> Balap Putri!</p>
-    <div class="rotate-hint"><span class="emoji rot-phone">📱</span></div>
-    <p class="lead">Putar HP <b>mendatar</b>, pegang dua tangan seperti setir, lalu tekan <b>Siap</b>.</p>
+    <p class="lead">Pegang HP dengan dua tangan <b>seperti setir</b>, lalu tekan <b>Siap</b>.</p>
     <button id="rr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
     <p id="rr-waiting" class="lead hidden">Menunggu yang lain…</p>
   </section>
@@ -130,6 +129,13 @@
       <button id="lobby-go" class="btn ghost">Selesai</button>
     </div>
   </section>
+
+  <!-- Stik selalu mendatar: tampil hanya saat HP tegak (pad.css) -->
+  <div id="rotate" class="rotate-overlay" aria-live="polite">
+    <div class="rotate-hint"><span class="emoji rot-phone">📱</span></div>
+    <p class="lead big">Putar HP ke samping ya!</p>
+    <p class="lead small">Kalau layar tidak ikut berputar, nyalakan putar otomatis<br>(iPhone: matikan Kunci Orientasi Potret).</p>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
   <script src="emoji.js"></script>

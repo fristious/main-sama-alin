@@ -239,7 +239,6 @@
     motion.on = false;
     wakeLock?.release?.().catch(() => {});
     wakeLock = null;
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }
   async function keepAwake() {
     try {
@@ -252,6 +251,26 @@
     motion.offset = motion.raw;
     setX(0);
   }
+  // ---------- Stik selalu mendatar ----------
+  // Android (Chrome): kunci mendatar hanya bisa dalam layar penuh, dan layar penuh hanya boleh dari ketukan, jadi
+  // dicoba pada ketukan pertama (dan lagi bila layar penuh ditutup). iPhone tidak bisa dikunci: lapisan
+  // "Putar HP" (pad.css) tampil selama HP tegak. Hanya untuk layar sentuh (laptop tidak dibuat layar penuh).
+  let landscape = { locked: false, unsupported: !screen.orientation?.lock || !matchMedia("(pointer: coarse)").matches };
+  async function lockLandscape() {
+    if (landscape.locked || landscape.unsupported) return;
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+      await screen.orientation.lock("landscape");
+      landscape.locked = true;
+    } catch (e) {
+      if (e?.name === "NotSupportedError") landscape.unsupported = true;
+    }
+  }
+  document.addEventListener("pointerdown", lockLandscape, { capture: true });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) landscape.locked = false;
+  });
+
   // HP diputar setelah kalibrasi (mis. baru dimiringkan ke mendatar): titik tengah diulang
   const reorient = () => motion.on && motion.mode === "tilt" && setTimeout(calibrate, 500);
   screen.orientation?.addEventListener?.("change", reorient);
@@ -273,13 +292,6 @@
   async function readyTap(game) {
     buzz(30);
     motion.game = game;
-    if (game === "race") {
-      // Android: layar penuh + kunci mendatar (iPhone tidak bisa; cukup diputar sendiri)
-      try {
-        await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
-        await screen.orientation?.lock?.("landscape");
-      } catch {}
-    }
     const ok = motion.mode === "tilt" ? await startMotion() : false;
     keepAwake();
     if (motion.mode === "tilt" && !ok) {

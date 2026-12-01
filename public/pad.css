@@ -381,6 +381,7 @@ body {
 }
 
 /* ---------- Balap Putri ---------- */
+/* ikon HP berputar (lapisan "Putar HP") */
 .rotate-hint {
   font-size: 4.4rem;
   line-height: 1;
@@ -553,9 +554,6 @@ body {
   #s-race-ready.active {
     gap: 1.4vh;
   }
-  #s-race-ready .rotate-hint {
-    display: none;
-  }
   #s-race-ready .fr-alin {
     height: 20vh;
   }
@@ -563,5 +561,235 @@ body {
     max-width: 60vw;
     font-size: 1.5rem;
     padding: 0.4em;
+  }
+}
+
+/* ---------- Stik selalu mendatar ---------- */
+/* HP tegak (layar sentuh): minta diputar. Android biasanya sudah terkunci mendatar setelah ketukan pertama. */
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg);
+}
+.rotate-overlay .rotate-hint {
+  font-size: 6rem;
+}
+.lead.small {
+  font-size: 1rem;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate-overlay {
+    display: flex;
+  }
+}
+
+/* Tata letak mendatar untuk semua layar stik: dua kolom, ukuran mengikuti tinggi layar yang pendek */
+@media (orientation: landscape) {
+  .screen {
+    max-width: none;
+    gap: 2vh;
+    padding: max(2.5vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) max(2.5vh, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  }
+  .lead {
+    font-size: 1.1rem;
+  }
+  .lead.big {
+    font-size: 1.7rem;
+  }
+  .btn.big {
+    font-size: 1.5rem;
+    padding: 0.4em;
+  }
+  .me-avatar {
+    font-size: min(9rem, 26vh);
+  }
+  .me-name {
+    font-size: 1.8rem;
+  }
+
+  /* kode ruang: logo kiri, isian kanan */
+  #s-code.active {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    align-items: center;
+    column-gap: 5vw;
+    row-gap: 3vh;
+  }
+  #s-code .logo {
+    grid-row: 1 / 4;
+  }
+  #s-code .logo .logo-img {
+    max-height: 70vh;
+  }
+
+  /* gabung: hewan kiri (4 x 3, tombol sebesar tinggi layar memungkinkan), nama kanan */
+  #s-join.active {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    grid-template-rows: auto auto auto 1fr;
+    align-content: center;
+    column-gap: 4vw;
+    row-gap: 2vh;
+  }
+  #s-join .logo {
+    display: none;
+  }
+  #s-join > .lead:nth-of-type(1) {
+    grid-area: 1 / 1;
+  }
+  #s-join .avatars {
+    grid-area: 2 / 1 / 5 / 2;
+    grid-template-columns: repeat(4, 1fr);
+    /* 3 baris persegi harus muat: lebar = (tinggi sisa - 2 celah) / 3 x 4 + 3 celah */
+    width: min(100%, calc((93vh - 2.6rem - 16px) * 4 / 3 + 24px));
+    justify-self: center;
+    align-self: start;
+    gap: 8px;
+  }
+  #s-join .avatars button {
+    font-size: min(3rem, 11vh);
+    border-radius: 18px;
+  }
+  #s-join > .lead:nth-of-type(2) {
+    grid-area: 1 / 2;
+  }
+  #s-join .names {
+    grid-area: 2 / 2;
+  }
+  #s-join .name-input {
+    grid-area: 3 / 2;
+  }
+  #s-join #join-go {
+    grid-area: 4 / 2;
+    align-self: start;
+  }
+
+  /* lobi: aku di kiri, pilih game di kanan (2 x 2) */
+  #s-lobby.active {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 4vw;
+    row-gap: 1.5vh;
+  }
+  #s-lobby .me-avatar {
+    grid-area: 1 / 1 / 2 / 2;
+    align-self: end;
+  }
+  #s-lobby .me-name {
+    grid-area: 2 / 1;
+  }
+  #s-lobby #lobby-text {
+    grid-area: 3 / 1 / 5 / 2;
+    align-self: start;
+  }
+  #s-lobby .pick-head {
+    grid-area: 1 / 2;
+    align-self: end;
+  }
+  #s-lobby .game-picks {
+    grid-area: 2 / 2 / 5 / 3;
+    align-self: start;
+    gap: 10px;
+  }
+  .pick-alin {
+    height: 16vh;
+  }
+  .game-pick {
+    padding: 1.6vh 8px;
+    gap: 2px;
+  }
+  .game-pick .emoji {
+    font-size: min(3.6rem, 11vh);
+  }
+
+  /* soal: empat pilihan sebaris */
+  .choices {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2vw;
+  }
+  .choices button,
+  .choices button.label .lbl {
+    font-size: min(14vw, 40vh);
+  }
+  .choices button.label .dots {
+    font-size: min(2.4vw, 1.2rem);
+  }
+  .q-prompt {
+    font-size: 1.3rem;
+  }
+
+  .intro-alin,
+  .r-alin {
+    height: 36vh;
+  }
+  .fr-alin {
+    height: 20vh;
+  }
+
+  /* Tangkap Buah: hewanku kiri, kendali kanan */
+  #s-fruit-play.active {
+    display: grid;
+    grid-template-columns: 1fr 2.2fr;
+    grid-template-rows: auto auto auto auto;
+    align-content: center;
+    justify-items: center;
+    column-gap: 4vw;
+    row-gap: 2.5vh;
+  }
+  #s-fruit-play #fp-avatar {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: end;
+  }
+  #s-fruit-play #fp-stars {
+    grid-area: 3 / 1 / 5 / 2;
+    align-self: start;
+  }
+  #s-fruit-play .tilt-bar {
+    grid-area: 1 / 2;
+  }
+  #s-fruit-play #fp-hint {
+    grid-area: 2 / 2;
+  }
+  #s-fruit-play .drag-pad {
+    grid-area: 3 / 2;
+    height: 42vh;
+  }
+  #s-fruit-play .fp-tools {
+    grid-area: 4 / 2;
+  }
+
+  /* akhir: Alin kiri, hasil dan tombol kanan */
+  #s-end.active {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    grid-template-rows: auto auto auto auto;
+    align-content: center;
+    justify-items: center;
+    column-gap: 4vw;
+    row-gap: 1.5vh;
+  }
+  #s-end .e-alin {
+    grid-area: 1 / 1 / 5 / 2;
+    height: 70vh;
+  }
+  #s-end #e-avatar {
+    font-size: min(9rem, 20vh);
+  }
+  .e-stars {
+    font-size: 2.2rem;
+  }
+  #s-end .end-buttons {
+    margin-top: 0;
+    flex-direction: row;
   }
 }

@@ -171,7 +171,7 @@ export const GAMES = { [TebakHewan.info.id]: TebakHewan };
 class TangkapBuah {
   static info = { id: "tangkap-buah", title: "Tangkap Buah", emoji: "🍎", desc: "Miringkan HP untuk menangkap buah yang jatuh!" };
   static READY_MS = 30000; // batas menunggu semua pemain menekan Siap
-  static GO_MS = 3500;
+  static GO_MS = 4300; // sepanjang rekaman Alin "Siap? Satu, dua, tiga… Ayo!" (tv.js COUNT_AT)
   static PLAY_MS = 60000;
 
   constructor(room) {

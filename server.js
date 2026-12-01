@@ -1,6 +1,7 @@
 // Main sama Alin: server game keluarga. TV membuka /tv (layar permainan), HP membuka / (stik).
 // Di internet lewat https://fristious.my.id/main/ (Caddy membuang awalan /main); semua alamat di halaman relatif.
 // Satu proses Node: berkas statis + WebSocket /ws. Semua keadaan permainan ada di memori (ruang hilang saat restart).
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
@@ -36,6 +37,31 @@ const TYPES = {
   ".woff2": "font/woff2", ".webp": "image/webp",
 };
 
+// Sidik isi berkas untuk alamat skrip/CSS di halaman (tv.js?v=1a2b3c4d). Cloudflare mengganti "no-cache" kita dengan
+// max-age 4 jam untuk .js/.css, jadi tanpa ini TV/HP bisa memakai skrip lama berjam-jam setelah deploy.
+const stamps = new Map(); // berkas -> {mtimeMs, v}
+async function stamp(file) {
+  try {
+    const st = await stat(file);
+    const hit = stamps.get(file);
+    if (hit && hit.mtimeMs === st.mtimeMs) return hit.v;
+    const v = createHash("sha1").update(await readFile(file)).digest("hex").slice(0, 8);
+    stamps.set(file, { mtimeMs: st.mtimeMs, v });
+    return v;
+  } catch {
+    return null;
+  }
+}
+/** Tambahkan ?v=<sidik> ke src="x.js" / href="x.css" lokal di HTML. */
+async function stampHtml(html) {
+  const refs = [...new Set([...html.matchAll(/(?:src|href)="([\w./-]+\.(?:js|css))"/g)].map((m) => m[1]))];
+  for (const ref of refs) {
+    const v = await stamp(path.join(PUBLIC, ref));
+    if (v) html = html.replaceAll(`"${ref}"`, `"${ref}?v=${v}"`);
+  }
+  return html;
+}
+
 async function serveFile(res, file, extraHeaders = {}) {
   try {
     const st = await stat(file);
@@ -45,7 +71,7 @@ async function serveFile(res, file, extraHeaders = {}) {
     const longCache = /^(vendor|emoji|sounds|alin)\//.test(rel) || /^logo\./.test(rel);
     const cache = longCache ? "public, max-age=2592000" : "no-cache";
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": cache, ...extraHeaders });
-    res.end(await readFile(file));
+    res.end(path.extname(file) === ".html" ? await stampHtml(await readFile(file, "utf8")) : await readFile(file));
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Tidak ditemukan");

@@ -21,6 +21,7 @@
   const RUN_FH = 250;
   const ALIN_FEET = 820; // Alin berlari di antara pohon baris tengah
   const ALIN_H = 165;
+  const DOT_PX = 64; // ukuran tekstur titik percikan
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
 
   // Phaser dimuat sekali untuk semua arena (Tangkap Buah, Balap Putri)
@@ -60,6 +61,8 @@
       }
 
       create() {
+        /** @type {Record<string, (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[]>} objek pakai ulang (take/release) */
+        this.pools = {};
         scene = this;
         this.running = false;
         this.camX = 0;
@@ -145,6 +148,13 @@
       }
 
       makeTextures() {
+        // titik percikan putih (diwarnai tint saat dipakai)
+        if (!this.textures.exists("dot")) {
+          const d = this.make.graphics({}, false);
+          d.fillStyle(0xffffff, 1).fillCircle(DOT_PX / 2, DOT_PX / 2, DOT_PX / 2 - 1);
+          d.generateTexture("dot", DOT_PX, DOT_PX);
+          d.destroy();
+        }
         if (this.textures.exists("orchard-tree")) return;
         const g = this.make.graphics({}, false);
         g.fillStyle(0x000000, 0.12).fillEllipse(150, 372, 200, 26);
@@ -326,8 +336,7 @@
         opts.onCatch?.(pid, f.pts);
         this.tweens.add({ targets: f, x: basket.x, y: BASKET_Y - 30, scale: 0.2, alpha: 0, duration: 180, onComplete: () => f.destroy() });
         this.tweens.add({ targets: basket, scaleX: 1.08, scaleY: 0.92, yoyo: true, duration: 90 });
-        const txt = this.add.text(basket.x, BASKET_Y - 210, `+${f.pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: f.pts > 1 ? "72px" : "56px", fontStyle: "800", color: f.pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5).setDepth(30);
-        this.tweens.add({ targets: txt, y: txt.y - 90, alpha: 0, duration: 800, ease: "Cubic.easeOut", onComplete: () => txt.destroy() });
+        this.points(basket.x, BASKET_Y - 210, f.pts, f.pts > 1 ? 72 : 56, 30);
         if (f.pts > 1) {
           this.burst(basket.x, BASKET_Y - 60, 0xffc145);
           this.alinJump();
@@ -337,11 +346,38 @@
 
       burst(x, y, color, n = 14) {
         for (let i = 0; i < n; i++) {
-          const d = this.add.circle(x, y, 8 + Math.random() * 6, color, 1).setDepth(30);
+          const d = this.dot(x, y, 8 + Math.random() * 6, color, 30);
           const a = Math.random() * Math.PI * 2;
           const r = 80 + Math.random() * 90;
-          this.tweens.add({ targets: d, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r - 40, alpha: 0, scale: 0.3, duration: 500 + Math.random() * 300, onComplete: () => d.destroy() });
+          this.tweens.add({ targets: d, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r - 40, alpha: 0, scale: d.scale * 0.3, duration: 500 + Math.random() * 300, onComplete: () => this.release(d) });
         }
+      }
+
+      // ---------- objek pakai ulang (TV lemah: tanpa buat-buang objek tiap tangkapan) ----------
+      /** Ambil objek yang sedang tidak tampil dari kolam `key`, atau buat baru dengan make(); kembalikan dengan release(). */
+      take(key, make) {
+        const list = (this.pools[key] ??= []);
+        let o = list.find((x) => !x.visible);
+        if (!o) list.push((o = make()));
+        return o.setVisible(true).setAlpha(1);
+      }
+      release(o) {
+        o.setVisible(false);
+      }
+      /** Titik percikan: lingkaran putih (tekstur "dot") yang diwarnai tint; radius dalam px layar. */
+      dot(x, y, radius, color, depth) {
+        const d = /** @type {Phaser.GameObjects.Image} */ (this.take("dot", () => this.add.image(0, 0, "dot")));
+        return d.setPosition(x, y).setScale((radius * 2) / DOT_PX).setTint(color).setDepth(depth);
+      }
+      /** Tulisan "+1"/"+3": tiap isi digambar sekali (saat pertama dipakai, huruf Baloo 2 sudah termuat), lalu dipakai ulang. */
+      points(x, y, pts, size, depth) {
+        const t = /** @type {Phaser.GameObjects.Text} */ (
+          this.take(`pt${pts}`, () =>
+            this.add.text(0, 0, `+${pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: `${size}px`, fontStyle: "800", color: pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5),
+          )
+        );
+        t.setPosition(x, y).setDepth(depth);
+        this.tweens.add({ targets: t, y: y - 90, alpha: 0, duration: 800, ease: "Cubic.easeOut", onComplete: () => this.release(t) });
       }
 
       update() {
@@ -449,7 +485,7 @@
     },
     /** Keadaan arena (untuk pemeriksaan). */
     debug() {
-      return scene ? { running: scene.running, elapsed: Math.round(scene.elapsed), spawnIn: Math.round(scene.spawnIn), fruits: scene.fruits.getLength(), baskets: scene.baskets.size, pendingStart } : { scene: false, pendingStart };
+      return scene ? { running: scene.running, elapsed: Math.round(scene.elapsed), spawnIn: Math.round(scene.spawnIn), fruits: scene.fruits.getLength(), baskets: scene.baskets.size, objs: scene.children.length, pendingStart } : { scene: false, pendingStart };
     },
     input(pid, x) {
       targets.set(pid, x);

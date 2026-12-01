@@ -125,7 +125,7 @@ assets/              Logo asli (logo-transparan.png) -> public/logo.webp & logo.
   - HP mengirim `{t:"ready"}` dan `{t:"move", x:-1..1}`;
   - server meneruskan ke TV `{t:"input", pid, x}`;
   - TV melapor `{t:"arena"}` saat siap dan `{t:"catch", pid, pts}`;
-  - fase: intro (Siap) → go 3,5 dtk → play 60 dtk → end.
+  - fase: intro (Siap) → go 4,3 dtk (hitungan 1-2-3 mengikuti suara Alin, tv.js COUNT_AT) → play 60 dtk → end.
 
 ## Menjalankan dan deploy
 
@@ -151,6 +151,15 @@ curl -s localhost:3090/health
 - **Git:** publik di https://github.com/fristious/main-sama-alin (cabang master; identitas commit `fristious@localhost`).
 - **Semua alamat di halaman relatif** (`BASE` = folder dari `location.pathname`), supaya jalan di `/main/` maupun di LAN.
 
+- **Stik HP selalu mendatar** (2026-12-01): `pad.css` punya tata letak mendatar untuk semua layar (dua kolom, ukuran
+  mengikuti tinggi layar). Android: ketukan pertama → layar penuh + `screen.orientation.lock("landscape")` (diulang bila
+  layar penuh ditutup); hanya untuk layar sentuh. iPhone tidak bisa dikunci → lapisan `#rotate` "Putar HP ke samping"
+  tampil selama HP tegak (uji otomatis stik harus memakai ukuran mendatar). Layar penuh tidak lagi ditutup saat game selesai.
+
+- **Objek pakai ulang di arena** (tv-fruit.js, tv-race.js): percikan = `Image` tekstur putih "dot" + `setTint` (bukan
+  `add.circle`), tulisan "+1"/"+3" = `Text` yang dibuat sekali lalu dipakai ulang; lewat `take(key, make)` /
+  `release(o)` (disembunyikan, bukan dihancurkan). `debug().objs` = jumlah objek di layar (harus stabil saat main).
+
 ## Uji
 
 - **Pemeriksa kode:** `npm run check` (= `npm run lint` + `npm run typecheck`), jalankan sebelum deploy; GitHub Action
@@ -171,4 +180,6 @@ curl -s localhost:3090/health
 
 - **01:00–05:00 situs lambat** karena sinkron foto Immich memakai seluruh unggahan. Itu bukan bug game.
 - **Cache:** aset besar (vendor, emoji, sounds, logo) disimpan browser 30 hari; halaman dan skrip `no-cache`.
+  Cloudflare mengganti `no-cache` .js/.css jadi `max-age=14400` (Browser Cache TTL 4 jam), jadi server.js menambahkan
+  sidik isi (`tv.js?v=1a2b3c4d`) ke src/href lokal di HTML; HTML sendiri tidak di-cache Cloudflare (DYNAMIC).
 - **Tema:** krem ceria disengaja, atas pilihan pengguna. Temuan "cream palette" dari impeccable diabaikan (`.impeccable/config.json`).

@@ -51,6 +51,7 @@
   const SKY_HAZE = 0xf3e6ff; // warna kabut di kejauhan
   const RUN_FW = 223;
   const RUN_FH = 250;
+  const DOT_PX = 64; // ukuran tekstur titik percikan
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -126,6 +127,8 @@
       }
 
       create() {
+        /** @type {Record<string, (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[]>} objek pakai ulang (take/release) */
+        this.pools = {};
         scene = this;
         this.running = false;
         this.camD = -Z_TRAIL;
@@ -163,6 +166,13 @@
 
       // ---------- gambar buatan kode (bisa diganti lewat SPRITES) ----------
       makeTextures() {
+        // titik percikan putih (diwarnai tint saat dipakai)
+        if (!this.textures.exists("dot")) {
+          const d = this.make.graphics({}, false);
+          d.fillStyle(0xffffff, 1).fillCircle(DOT_PX / 2, DOT_PX / 2, DOT_PX / 2 - 1);
+          d.generateTexture("dot", DOT_PX, DOT_PX);
+          d.destroy();
+        }
         const g = this.make.graphics({}, false);
         const tex = (key, w, h, draw) => {
           if (this.textures.exists(key)) return;
@@ -520,8 +530,7 @@
         opts.onCatch?.(c.pid, pts);
         it.done = true; // tidak lagi diposisikan oleh layout
         this.tweens.add({ targets: it.img, x: c.x, y: c.y - 120, scale: 0.1, alpha: 0, duration: 220, onComplete: () => it.img.destroy() });
-        const txt = this.add.text(c.x, c.y - c.sc * 330, `+${pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: pts > 1 ? "76px" : "60px", fontStyle: "800", color: pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5).setDepth(100000);
-        this.tweens.add({ targets: txt, y: txt.y - 90, alpha: 0, duration: 800, ease: "Cubic.easeOut", onComplete: () => txt.destroy() });
+        this.points(c.x, c.y - c.sc * 330, pts, pts > 1 ? 76 : 60, 100000);
         if (it.kind === "crown") {
           c.boostT = Math.max(c.boostT, 2.2);
           this.burst(c.x, c.y - 80, [0xffc145, 0xffffff], 18);
@@ -531,17 +540,44 @@
 
       burst(x, y, colors, n = 14) {
         for (let i = 0; i < n; i++) {
-          const d = this.add.circle(x, y, 8 + Math.random() * 7, colors[i % colors.length], 1).setDepth(99999);
+          const d = this.dot(x, y, 8 + Math.random() * 7, colors[i % colors.length], 99999);
           const a = Math.random() * Math.PI * 2;
           const r = 80 + Math.random() * 100;
-          this.tweens.add({ targets: d, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r - 40, alpha: 0, scale: 0.3, duration: 500 + Math.random() * 300, onComplete: () => d.destroy() });
+          this.tweens.add({ targets: d, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r - 40, alpha: 0, scale: d.scale * 0.3, duration: 500 + Math.random() * 300, onComplete: () => this.release(d) });
         }
       }
 
       // jejak pelangi saat melesat: keluar dari belakang kereta lalu mendekat ke kamera (turun & membesar)
       trail(c) {
-        const d = this.add.circle(c.x + (Math.random() - 0.5) * 120 * c.sc, c.y - 20 * c.sc, 16 * c.sc + 4, RAINBOW[Math.floor(Math.random() * RAINBOW.length)], 0.9).setDepth(c.depth - 1);
-        this.tweens.add({ targets: d, y: d.y + 160, x: d.x + (d.x - W / 2) * 0.15, alpha: 0, scale: 2.2, duration: 450, onComplete: () => d.destroy() });
+        const d = this.dot(c.x + (Math.random() - 0.5) * 120 * c.sc, c.y - 20 * c.sc, 16 * c.sc + 4, RAINBOW[Math.floor(Math.random() * RAINBOW.length)], c.depth - 1).setAlpha(0.9);
+        this.tweens.add({ targets: d, y: d.y + 160, x: d.x + (d.x - W / 2) * 0.15, alpha: 0, scale: d.scale * 2.2, duration: 450, onComplete: () => this.release(d) });
+      }
+
+      // ---------- objek pakai ulang (TV lemah: tanpa buat-buang objek tiap tangkapan) ----------
+      /** Ambil objek yang sedang tidak tampil dari kolam `key`, atau buat baru dengan make(); kembalikan dengan release(). */
+      take(key, make) {
+        const list = (this.pools[key] ??= []);
+        let o = list.find((x) => !x.visible);
+        if (!o) list.push((o = make()));
+        return o.setVisible(true).setAlpha(1);
+      }
+      release(o) {
+        o.setVisible(false);
+      }
+      /** Titik percikan: lingkaran putih (tekstur "dot") yang diwarnai tint; radius dalam px layar. */
+      dot(x, y, radius, color, depth) {
+        const d = /** @type {Phaser.GameObjects.Image} */ (this.take("dot", () => this.add.image(0, 0, "dot")));
+        return d.setPosition(x, y).setScale((radius * 2) / DOT_PX).setTint(color).setDepth(depth);
+      }
+      /** Tulisan "+1"/"+3": tiap isi digambar sekali (saat pertama dipakai, huruf Baloo 2 sudah termuat), lalu dipakai ulang. */
+      points(x, y, pts, size, depth) {
+        const t = /** @type {Phaser.GameObjects.Text} */ (
+          this.take(`pt${pts}`, () =>
+            this.add.text(0, 0, `+${pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: `${size}px`, fontStyle: "800", color: pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5),
+          )
+        );
+        t.setPosition(x, y).setDepth(depth);
+        this.tweens.add({ targets: t, y: y - 90, alpha: 0, duration: 800, ease: "Cubic.easeOut", onComplete: () => this.release(t) });
       }
 
       finishCar(c) {
@@ -851,7 +887,7 @@
     },
     debug() {
       if (!scene) return { scene: false, pendingStart };
-      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, fps: Math.round(scene.game.loop.actualFps), drawMs: Math.round((scene.cpuMs || 0) * 100) / 100, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), lx: Math.round(c.lx * 100) / 100, fin: c.place })) };
+      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, objs: scene.children.length, fps: Math.round(scene.game.loop.actualFps), drawMs: Math.round((scene.cpuMs || 0) * 100) / 100, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), lx: Math.round(c.lx * 100) / 100, fin: c.place })) };
     },
     destroy() {
       game?.destroy(true);
