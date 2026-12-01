@@ -1,0 +1,15 @@
+{
+  // Halaman TV dan HP: skrip biasa (bukan modul) yang berbagi window; Phaser dari vendor/ (tipe dari paket phaser).
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "preserve",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": [],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true
+  },
+  "include": ["public/*.js", "types/web.d.ts", "node_modules/phaser/types/phaser.d.ts"]
+}

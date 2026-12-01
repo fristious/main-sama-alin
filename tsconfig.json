@@ -1,0 +1,5 @@
+{
+  // Pemeriksaan tipe saja (tanpa build): kode tetap JavaScript biasa, tipe dari JSDoc dan berkas .d.ts.
+  "files": [],
+  "references": [{ "path": "./tsconfig.server.json" }, { "path": "./tsconfig.web.json" }]
+}

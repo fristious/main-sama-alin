@@ -1,0 +1,86 @@
+// Nama global yang dibagi antar skrip di public/ (lihat urutan <script> di tv.html / pad.html).
+export {};
+
+/** Antarmuka arena Phaser (tv-fruit.js, tv-race.js) yang dipanggil tv.js. */
+interface ArenaPlayer {
+  pid: string;
+  avatar: string;
+  color: string;
+  name: string;
+}
+interface ArenaOpts {
+  onReady?(): void;
+  onCatch?(pid: string, pts: number): void;
+  onBump?(pid: string): void;
+  onFinish?(pid: string, place: number): void;
+  onAllDone?(): void;
+}
+interface Arena {
+  preload(): void;
+  mount(parent: HTMLElement, players: ArenaPlayer[], opts?: ArenaOpts): Promise<void> | void;
+  setPlayers(players: ArenaPlayer[]): void;
+  input(pid: string, x: number): void;
+  start(): void;
+  stop(): void;
+  destroy(): void;
+  debug(): Record<string, unknown>;
+}
+
+declare global {
+  // Dipasang di window oleh emoji.js / alin.js / tv-*.js dan dipanggil tanpa "window."
+  var FruitGame: Arena;
+  var RaceGame: Arena & { magic(pid: string): void };
+  var emo: (e: string, cls?: string) => string;
+  var setEmo: (el: Element, e: string, text?: string) => void;
+  var escHtml: (s: string) => string;
+  var alinSrc: (pose: string) => string;
+  var alinImg: (pose: string, cls?: string) => string;
+  var alinPreload: (poses: string[]) => void;
+  var setAlin: (el: HTMLImageElement, pose: string) => void;
+  var __phaserLoading: Promise<unknown> | undefined;
+  interface Window {
+    webkitAudioContext?: typeof AudioContext;
+  }
+
+  // Phaser 4 dimuat sebagai skrip global (vendor/phaser-4.2.1.min.js); tipe "namespace Phaser" dari paket phaser.
+  // Properti tambahan yang ditempelkan arena ke objek Phaser (tv-fruit.js, tv-race.js):
+  namespace Phaser.GameObjects {
+    interface Sprite {
+      /** Alin sedang melompat/bersorak (jangan ganti pose) */
+      busy?: boolean;
+      /** arah lari Alin: -1 kiri, 1 kanan */
+      dir?: number;
+    }
+    interface Image {
+      // buah (Tangkap Buah)
+      alive?: boolean;
+      vy?: number;
+      spin?: number;
+      pts?: number;
+      full?: number;
+      /** buah emas berdenyut */
+      pulse?: boolean;
+      shadow?: Image;
+      // pemandangan (Balap Putri)
+      bx?: number;
+    }
+    interface Container {
+      // keranjang (Tangkap Buah)
+      avatar?: Image;
+      z3?: number;
+      // kereta (Balap Putri)
+      pid?: string;
+      car?: Image;
+      d?: number;
+      lane?: number;
+      top?: number;
+      medal?: Image;
+    }
+    interface Graphics {
+      /** kecepatan geser awan */
+      speed?: number;
+      // Phaser hanya membaca .x/.y tiap titik; berkas tipe meminta Vector2 penuh
+      fillPoints(points: { x: number; y: number }[], closeShape?: boolean, closePath?: boolean, endIndex?: number): this;
+    }
+  }
+}

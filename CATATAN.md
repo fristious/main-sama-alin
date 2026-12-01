@@ -153,6 +153,13 @@ curl -s localhost:3090/health
 
 ## Uji
 
+- **Pemeriksa kode:** `npm run check` (= `npm run lint` + `npm run typecheck`), jalankan sebelum deploy; GitHub Action
+  `.github/workflows/cek.yml` menjalankannya tiap push. Kode tetap JavaScript tanpa build: tipe lewat JSDoc dan
+  `types/*.d.ts` (`web.d.ts` = global antar skrip public/ + properti tambahan objek Phaser; `game.d.ts` = bentuk kelas
+  game; `server.d.ts` = `ws.isAlive`). Properti baru yang ditempel ke objek Phaser → daftarkan di `types/web.d.ts`.
+  Tipe Phaser dari devDependency `phaser` (samakan versinya dengan `public/vendor/phaser-*.min.js`). devDependencies
+  tidak masuk image (`npm ci --omit=dev`).
+
 - Browser uji: Playwright dari cache npx.
   - `NODE_PATH=/home/fristious/.npm/_npx/e41f203b7505f1fb/node_modules`;
   - chromium dengan `--use-gl=swiftshader`.

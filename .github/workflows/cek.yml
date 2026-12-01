@@ -1,0 +1,20 @@
+# Pemeriksa kode tiap push / pull request: ESLint + pemeriksaan tipe (JSDoc, tanpa build).
+name: Cek kode
+on:
+  push:
+    branches: [master]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck

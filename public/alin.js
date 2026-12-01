@@ -8,6 +8,7 @@
   /** HTML <img> satu pose Alin. */
   window.alinImg = (pose, cls = "") => `<img class="alin ${cls}" src="${src(pose)}" alt="" draggable="false" data-pose="${pose}">`;
   /** Ganti pose sebuah <img class="alin">, dengan animasi "muncul" kecil bila posenya berubah. */
+  /** @param {HTMLImageElement} el @param {string} pose */
   window.setAlin = (el, pose) => {
     if (!el || el.dataset.pose === pose) return;
     el.dataset.pose = pose;

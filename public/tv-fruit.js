@@ -146,7 +146,7 @@
 
       makeTextures() {
         if (this.textures.exists("orchard-tree")) return;
-        const g = this.make.graphics({ add: false });
+        const g = this.make.graphics({}, false);
         g.fillStyle(0x000000, 0.12).fillEllipse(150, 372, 200, 26);
         g.fillStyle(0x8a5a32, 1).fillRect(134, 220, 32, 152);
         g.fillStyle(0x4fa646, 1).fillCircle(150, 160, 118);
@@ -286,7 +286,7 @@
 
       halt() {
         this.running = false;
-        for (const f of this.fruits.getChildren()) f.shadow?.destroy();
+        for (const f of /** @type {Phaser.GameObjects.Image[]} */ (this.fruits.getChildren())) f.shadow?.destroy();
         this.fruits.clear(true, true);
         if (this.alin) {
           this.alin.busy = false;
@@ -382,7 +382,7 @@
           const crowd = 0.75 + 0.2 * Math.min(players.length, 6);
           this.spawnIn = ((1150 - 500 * t) / crowd) * (0.8 + Math.random() * 0.4);
         }
-        for (const f of this.fruits.getChildren().slice()) {
+        for (const f of /** @type {Phaser.GameObjects.Image[]} */ (this.fruits.getChildren().slice())) {
           if (!f.alive) continue;
           f.y += f.vy * dt;
           f.rotation += f.spin * dt;

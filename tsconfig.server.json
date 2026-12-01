@@ -1,0 +1,16 @@
+{
+  // Server Node (ESM): server.js, game/
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2023"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true
+  },
+  "include": ["server.js", "game/**/*.js", "types/server.d.ts", "types/game.d.ts"]
+}

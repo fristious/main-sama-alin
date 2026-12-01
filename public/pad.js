@@ -1,5 +1,6 @@
 // Stik HP: masuk ruang (kode QR ?r=KODE), pilih hewan & nama, lalu tekan jawaban. Sambung ulang otomatis.
 (() => {
+  /** Elemen menurut id (jenisnya beragam: input, canvas, img, tombol). @param {string} id @returns {any} */
   const $ = (id) => document.getElementById(id);
   const BASE = location.pathname.replace(/[^/]*$/, "");
   const NAMES = ["Alin", "Papa", "Mama", "Tia", "Uti", "Akung"];
@@ -24,6 +25,7 @@
     clearTimeout(toast.t);
     toast.t = setTimeout(() => el.classList.add("hidden"), ms);
   }
+  toast.t = 0; // penunda sembunyi
   const buzz = (p) => navigator.vibrate && navigator.vibrate(p);
 
   // ---------- suara benar/salah (Web Audio; aktif setelah sentuhan pertama) ----------
@@ -150,7 +152,7 @@
     );
   }
   $("name-input").addEventListener("input", (e) => {
-    pick.name = e.target.value.trim();
+    pick.name = /** @type {HTMLInputElement} */ (e.target).value.trim();
     renderJoin();
   });
   $("join-go").onclick = () => {
@@ -168,7 +170,7 @@
     history.replaceState(null, "", `${BASE}?r=${code}`);
     connect();
   };
-  document.querySelectorAll(".game-pick").forEach((b) => {
+  document.querySelectorAll(".game-pick").forEach((/** @type {HTMLElement} */ b) => {
     b.onclick = () => {
       buzz(30);
       send({ t: "start", game: b.dataset.game });
@@ -219,8 +221,10 @@
     if (motion.on) return true;
     if (!window.isSecureContext || !("DeviceMotionEvent" in window)) return false;
     try {
-      if (typeof DeviceMotionEvent.requestPermission === "function") {
-        const r = await DeviceMotionEvent.requestPermission(); // iPhone: harus dari ketukan
+      // iPhone: izin sensor harus diminta dari ketukan (requestPermission hanya ada di Safari iOS)
+      const DME = /** @type {typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> }} */ (DeviceMotionEvent);
+      if (typeof DME.requestPermission === "function") {
+        const r = await DME.requestPermission();
         if (r !== "granted") return false;
       }
     } catch {
@@ -295,7 +299,7 @@
   $("fr-ready").onclick = () => readyTap("fruit");
   $("rr-ready").onclick = () => readyTap("race");
 
-  document.querySelectorAll(".act-center").forEach((b) => {
+  document.querySelectorAll(".act-center").forEach((/** @type {HTMLElement} */ b) => {
     b.onclick = () => {
       calibrate();
       buzz(20);
@@ -313,7 +317,7 @@
     b.addEventListener("pointerup", () => clearTimeout(flipTimer));
     b.addEventListener("pointerleave", () => clearTimeout(flipTimer));
   });
-  document.querySelectorAll(".act-mode").forEach((b) => {
+  document.querySelectorAll(".act-mode").forEach((/** @type {HTMLElement} */ b) => {
     b.onclick = async () => {
       if (motion.mode === "drag") {
         if (await startMotion()) {
@@ -485,6 +489,7 @@
     renderReveal.last = state.view;
     show("s-reveal");
   }
+  renderReveal.last = undefined; // tampilan terakhir yang digambar
 
   function renderEnd(players, mine) {
     const sorted = [...players].sort((a, b) => b.stars - a.stars);

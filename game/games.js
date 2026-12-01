@@ -30,6 +30,12 @@ const shuffle = (a) => {
   return b;
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+/**
+ * Konstanta statis kelas game ini (info, ROUNDS, ASK_MS, ...); subkelas boleh menimpanya.
+ * @param {object} game
+ * @returns {GameClass}
+ */
+const cfg = (game) => /** @type {GameClass} */ (game.constructor);
 
 class TebakHewan {
   static info = { id: "tebak-hewan", title: "Tebak Hewan", emoji: "🐾", desc: "Lihat atau dengar hewannya, tekan gambar yang sama!" };
@@ -45,6 +51,7 @@ class TebakHewan {
     const soundy = ANIMALS.filter((a) => a.sounds);
     const kinds = shuffle([..."LLLLLDDD"]);
     let last = null;
+    /** @type {Round[]} */
     this.rounds = kinds.map((k) => {
       let target;
       do target = k === "D" ? pick(soundy) : pick(ANIMALS);
@@ -61,7 +68,7 @@ class TebakHewan {
   init() {
     this.room.phase = "intro";
     this.room.broadcast();
-    this.later(this.constructor.INTRO_MS, () => this.next());
+    this.later(cfg(this).INTRO_MS, () => this.next());
   }
 
   later(ms, fn) {
@@ -85,7 +92,7 @@ class TebakHewan {
     this.room.phase = "question";
     this.room.broadcast();
     this.room.tvEvent({ t: "play", sound: this.round.kind === "dengar" || Math.random() < 0.5 ? this.round.sound : null, kind: this.round.kind });
-    this.deadline = setTimeout(() => this.reveal(), this.constructor.ASK_MS);
+    this.deadline = setTimeout(() => this.reveal(), cfg(this).ASK_MS);
     this.timers.push(this.deadline);
   }
 
@@ -116,7 +123,7 @@ class TebakHewan {
     this.room.phase = "reveal";
     this.room.broadcast();
     this.room.tvEvent({ t: "reveal", sound: this.round.sound, correct: correct.length });
-    this.later(this.constructor.REVEAL_MS, () => this.next());
+    this.later(cfg(this).REVEAL_MS, () => this.next());
   }
 
   finish() {
@@ -127,11 +134,12 @@ class TebakHewan {
 
   tvView() {
     const r = this.round;
-    const base = { game: this.constructor.info, round: this.i + 1, rounds: this.rounds.length };
+    const base = { game: cfg(this).info, round: this.i + 1, rounds: this.rounds.length };
     if (this.room.phase === "intro") return base;
     if (this.room.phase === "end") return base;
     const answered = [...this.answers.keys()];
-    const view = { ...base, kind: r.kind, emoji: r.target.emoji, name: r.target.name, sound: r.sound, askMs: this.constructor.ASK_MS, answered };
+    /** @type {Record<string, unknown>} */
+    const view = { ...base, kind: r.kind, emoji: r.target.emoji, name: r.target.name, sound: r.sound, askMs: cfg(this).ASK_MS, answered };
     if (this.room.phase === "reveal") {
       view.results = Object.fromEntries([...this.answers.entries()].map(([pid, a]) => [pid, a.ok]));
       view.fastest = this.fastest;
@@ -139,10 +147,11 @@ class TebakHewan {
     return view;
   }
 
+  /** @returns {object | null} */
   padView(p) {
     const r = this.round;
     if (this.room.phase === "question") {
-      return { kind: r.kind, choices: r.choices.map((c) => ({ id: c.id, emoji: c.emoji })), answered: this.answers.get(p.pid)?.choice ?? null, askMs: this.constructor.ASK_MS };
+      return { kind: r.kind, choices: r.choices.map((c) => ({ id: c.id, emoji: c.emoji })), answered: this.answers.get(p.pid)?.choice ?? null, askMs: cfg(this).ASK_MS };
     }
     if (this.room.phase === "reveal") {
       const a = this.answers.get(p.pid);
@@ -152,6 +161,7 @@ class TebakHewan {
   }
 }
 
+/** @type {Record<string, GameClass>} */
 export const GAMES = { [TebakHewan.info.id]: TebakHewan };
 
 // ---------------------------------------------------------------------------------------------
@@ -175,7 +185,7 @@ class TangkapBuah {
   init() {
     this.room.phase = "intro";
     this.room.broadcast();
-    this.later(this.constructor.READY_MS, () => this.go());
+    this.later(cfg(this).READY_MS, () => this.go());
   }
 
   later(ms, fn) {
@@ -197,14 +207,14 @@ class TangkapBuah {
     }
     this.room.phase = "go";
     this.room.broadcast();
-    this.later(this.constructor.GO_MS, () => this.play());
+    this.later(cfg(this).GO_MS, () => this.play());
   }
 
   play() {
     this.room.phase = "play";
-    this.endsAt = Date.now() + this.constructor.PLAY_MS;
+    this.endsAt = Date.now() + cfg(this).PLAY_MS;
     this.room.broadcast();
-    this.later(this.constructor.PLAY_MS, () => this.finish());
+    this.later(cfg(this).PLAY_MS, () => this.finish());
   }
 
   finish() {
@@ -252,15 +262,16 @@ class TangkapBuah {
 
   tvView() {
     return {
-      game: this.constructor.info,
+      game: cfg(this).info,
       ready: [...this.ready],
       arenaReady: !!this.arenaReady,
-      playMs: this.constructor.PLAY_MS,
-      goMs: this.constructor.GO_MS,
+      playMs: cfg(this).PLAY_MS,
+      goMs: cfg(this).GO_MS,
       endsIn: this.room.phase === "play" ? Math.max(0, this.endsAt - Date.now()) : null,
     };
   }
 
+  /** @returns {object | null} */
   padView(p) {
     return { ready: this.ready.has(p.pid), endsIn: this.room.phase === "play" ? Math.max(0, this.endsAt - Date.now()) : null };
   }
@@ -320,6 +331,7 @@ class BalapPutri extends TangkapBuah {
     return { ...super.tvView(), places: Object.fromEntries(this.places) };
   }
 
+  /** @returns {object | null} */
   padView(p) {
     const last = this.magicAt.get(p.pid);
     return {
@@ -393,6 +405,7 @@ class KuisPintar extends TebakHewan {
     const r = this.round;
     const base = { game: KuisPintar.info, round: this.i + 1, rounds: this.rounds.length };
     if (this.room.phase === "intro" || this.room.phase === "end" || !r) return base;
+    /** @type {Record<string, unknown>} */
     const view = { ...base, kind: r.kind, askMs: KuisPintar.ASK_MS, answered: [...this.answers.keys()] };
     if (r.kind === "hitung") Object.assign(view, { a: r.a, b: r.b, item: r.item });
     else Object.assign(view, { emoji: r.emoji, rest: r.word.slice(1).toUpperCase() });
@@ -405,6 +418,7 @@ class KuisPintar extends TebakHewan {
     return view;
   }
 
+  /** @returns {object | null} */
   padView(p) {
     const r = this.round;
     if (this.room.phase === "question") {

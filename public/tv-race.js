@@ -44,6 +44,7 @@
   };
   const OBS = { mud: { w: 420, flat: true }, bush: { w: 380, flat: false } };
   // pemandangan tepi jalan: [tekstur, lebar dunia]
+  /** @type {[string, number][]} */
   const SCENERY = [["tree", 760], ["tree", 760], ["lolly", 300], ["shrub", 460], ["mush", 420], ["tree2", 640]];
   const MEDALS = ["🥇", "🥈", "🥉", "🏅"];
   const RAINBOW = [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
@@ -162,7 +163,7 @@
 
       // ---------- gambar buatan kode (bisa diganti lewat SPRITES) ----------
       makeTextures() {
-        const g = this.make.graphics({ add: false });
+        const g = this.make.graphics({}, false);
         const tex = (key, w, h, draw) => {
           if (this.textures.exists(key)) return;
           draw();
@@ -270,7 +271,7 @@
         if (this.textures.exists(key)) return key;
         const c = Phaser.Display.Color.HexStringToColor(color).color;
         const darker = mix(c, 0x2b2140, 0.25);
-        const g = this.make.graphics({ add: false });
+        const g = this.make.graphics({}, false);
         const w = CAR_TEX_W;
         const h = 230;
         g.fillStyle(0x000000, 0.2).fillEllipse(w / 2, h - 10, 210, 30);
@@ -323,6 +324,7 @@
         body.setOrigin(0.5, 1);
         body.setDisplaySize(CAR_TEX_W, CAR_TEX_W * (body.height / body.width));
         const top = -body.displayHeight; // atap kereta
+        /** @type {Phaser.GameObjects.GameObject[]} */
         const parts = [body];
         if (SPRITES.putri) {
           parts.push(this.add.image(0, top + 96, "sp-putri").setDisplaySize(100, 100));

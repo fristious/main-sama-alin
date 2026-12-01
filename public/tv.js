@@ -1,13 +1,12 @@
 // Layar TV: membuat ruang, menampilkan lobi/permainan, memutar suara. Remote TV: OK = mulai/main lagi & nyalakan suara.
 (() => {
+  /** Elemen menurut id (jenisnya beragam: input, canvas, img, tombol). @param {string} id @returns {any} */
   const $ = (id) => document.getElementById(id);
   // Jalur dasar (mis. "/alin/" di fristious.my.id, "/" di jaringan rumah): semua alamat relatif terhadapnya.
   const BASE = location.pathname.replace(/[^/]*$/, "");
   const screens = ["lobby", "intro", "play", "fruit", "race", "end"];
   let ws = null;
-  let room = null; // {code, joinUrl, qr}
   let state = null;
-  let timerAnim = null;
   let lastPhase = null;
   let lastRound = null;
 
@@ -49,6 +48,7 @@
     }
   }
   // Nada sintetis kecil: lonceng, fanfare, tik
+  /** @param {number} freq @param {number} t0 @param {number} dur @param {OscillatorType} [type] @param {number} [vol] */
   function tone(freq, t0, dur, type = "sine", vol = 0.25) {
     if (!ctx) return;
     const o = ctx.createOscillator();
@@ -153,7 +153,6 @@
 
   function onMsg(m) {
     if (m.t === "room") {
-      room = m;
       sessionStorage.setItem("msa-room", m.code);
       $("qr").src = BASE + m.qr;
       $("code").textContent = m.code;
@@ -210,6 +209,7 @@
       }, 1100);
     }
   }
+  onEvent.alinT = 0; // penunda lambaian Alin di lobi
 
   // ---------- tampilan ----------
   function show(id) {
