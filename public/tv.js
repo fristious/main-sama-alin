@@ -409,6 +409,7 @@
     const q = $("quiz");
     const subj = $("subject");
     subj.classList.add("hidden");
+    $("pedestal").classList.add("hidden");
     $("subject-name").classList.add("hidden");
     q.classList.remove("hidden");
     const reveal = phase === "reveal";
@@ -423,7 +424,7 @@
       $("subject-name").textContent = "";
     } else {
       $("prompt").textContent = reveal ? "Huruf depannya…" : "Huruf apa di depan?";
-      q.innerHTML = `<div class="pic">${emo(v.emoji)}</div>
+      q.innerHTML = `<div class="on-pedestal"><div class="pic">${emo(v.emoji)}</div><div class="pedestal small"><i class="ped-shadow"></i></div></div>
         <div class="word"><span class="blank${reveal ? " shown" : ""}">${reveal ? escHtml(v.answer) : "?"}</span>${[...v.rest].map((c) => `<span>${escHtml(c)}</span>`).join("")}</div>`;
       $("subject-name").textContent = "";
     }
@@ -455,6 +456,7 @@
     if (!isQuiz) {
       $("quiz").classList.add("hidden");
       $("subject").classList.remove("hidden");
+      $("pedestal").classList.remove("hidden");
       $("subject-name").classList.remove("hidden");
     }
     const subj = $("subject");
@@ -521,10 +523,20 @@
   function renderEnd(players) {
     const sorted = [...players].sort((a, b) => b.stars - a.stars);
     const top = sorted[0] ? sorted[0].stars : 0;
+    // podium 3D: makin banyak bintang makin tinggi tangganya (nilai sama = tinggi sama)
+    const levels = [...new Set(sorted.map((p) => p.stars))];
     $("podium").replaceChildren(
-      ...sorted.map((p) =>
-        pcard(p, `${p.stars === top && top > 0 ? `<span class="crown emoji">${emo("👑")}</span>` : ""}<div class="big-stars">${emo("⭐")} ${p.stars}</div>`),
-      ),
+      ...sorted.map((p) => {
+        const col = document.createElement("div");
+        col.className = "podium-col";
+        const lvl = levels.indexOf(p.stars);
+        col.style.setProperty("--h", `${Math.max(3, 10 - lvl * 2.5)}vh`);
+        col.style.setProperty("--c", p.color);
+        const step = document.createElement("div");
+        step.className = "podium-step";
+        col.append(pcard(p, `${p.stars === top && top > 0 ? `<span class="crown emoji">${emo("👑")}</span>` : ""}<div class="big-stars">${emo("⭐")} ${p.stars}</div>`), step);
+        return col;
+      }),
     );
   }
 

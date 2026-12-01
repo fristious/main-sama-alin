@@ -61,7 +61,10 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
    - Arah miring benar? (Tahan lama "Tengahkan" untuk membalik arah.)
    - Kepekaan: sekarang ±35° = ujung layar (`RANGE = 5.6` di `public/pad.js`).
 2. Uji kelancaran Phaser di browser TV.
-3. Kemudahan untuk Alin. Penyetelan ada di `public/tv-fruit.js`:
+3. Tangkap Buah **pseudo-3D** (2026-12-01): kebun berperspektif (cakrawala `HZ 430`, 3 baris pohon pada kedalaman berbeda
+   yang bergeser paralaks mengikuti rata-rata keranjang, `CAM_PAN 70`), buah membesar 55% → 100% saat jatuh dan punya bayangan
+   di tanah yang makin jelas, keranjang 3D (mulut lonjong, sisi terang/gelap, miring saat bergerak). Aturan main tidak berubah.
+   Kemudahan untuk Alin. Penyetelan ada di `public/tv-fruit.js`:
    - lebar keranjang: `BASKET_W 190`;
    - kecepatan jatuh: `250+170t`;
    - jarak muncul buah: `(1150-500t)/crowd`;
@@ -73,7 +76,14 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
      Bahasa Indonesia (speechSynthesis; kalau tidak ada, diam).
    - Tambah kata: isi `WORDS` lalu unduh emojinya ke `public/emoji/<kode>.svg` (Twemoji: cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/).
 5. Balap Putri (`game/games.js` kelas `BalapPutri`, turunan TangkapBuah; arena `public/tv-race.js`):
-   - Kereta melaju sendiri (540 px/dtk, jalan 34.000 px ≈ 63 dtk); setir = kecepatan belok (`STEER_SPEED 950`), zona mati 0,08.
+   - **Tampilan pseudo-3D** (2026-12-01, gaya balap klasik, tanpa WebGL 3D): jalan = potongan trapesium (`SEG 100`, `DRAW 110`
+     potongan, satu Graphics) yang menjauh ke cakrawala `HZ 400` dan berkelok (`buildSegments`, tikungan hanya hiasan, tidak
+     menyeret kereta). Kamera di belakang kereta paling belakang (`Z_TRAIL 980`), berhenti di depan istana (`CASTLE_D = TRACK+950`).
+     Benda (kereta, bintang, pohon permen, lolipop, jamur, istana) = gambar 2D yang diskalakan menurut jarak; bukit & awan
+     bergeser saat menikung (paralaks); kabut warna di kejauhan. `RaceGame.debug().drawMs` = waktu gambar per frame
+     (±1 ms di server i5; perkiraan TV stick 6-8 ms).
+   - Kereta melaju sendiri (540 satuan/dtk, jalan 34.000 ≈ 63 dtk); posisi kiri-kanan `lx` -1..1 dari tengah jalan;
+     setir = kecepatan belok (`STEER_SPEED 1.8` lebar-setengah-jalan/dtk), zona mati 0,08.
    - Ramah anak: tanpa tabrakan antar kereta; lumpur/semak hanya melambat 1,1 dtk + berputar; yang tertinggal dipercepat
      (maks +50%) dan tidak pernah lebih dari `MAX_GAP 720` px di belakang; semua sampai istana.
    - Bintang/hati +1, mahkota +3 + melesat; bonus sampai: juara 1 +3, juara 2 +2, lainnya +1.
@@ -83,10 +93,15 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
      maupun mendatar ke sisi mana pun (rumus sama dipakai Tangkap Buah). Android: layar penuh + kunci mendatar saat Siap.
      Penuh = miring ±30° (`RANGE.race 4.9`). Tekan lama "Tengahkan" membalik arah.
    - **Ganti gambar dengan sprite:** isi `SPRITES` di atas `public/tv-race.js` (`kereta`, `putri`, `istana`, `latar`; path relatif
-     ke `public/`, mis. `race/kereta.webp`). Kereta diberi warna pemain lewat tint, jadi gambar dasarnya sebaiknya terang.
+     ke `public/`, mis. `race/kereta.webp`). Kereta **tampak belakang** (alas roda di tepi bawah gambar), diberi warna pemain lewat
+     tint, jadi gambar dasarnya sebaiknya terang. `latar` = langit + bukit 1920x400 (tepi bawah = cakrawala).
    - Musik: `public/sounds/sfx/balap-musik.m4a` (ElevenLabs music_v2, 60 dtk, diulang, -18 LUFS). Balon "Ayo balapan ke istana!"
      belum punya rekaman suara Alin (hanya tulisan); tambahkan ke `VOICE` di `tv.js` bila direkam.
-6. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
+6. Tebak Hewan, Kuis Pintar, layar akhir **pseudo-3D lewat CSS** (bagian akhir `public/tv.css`, hanya transform & gradien):
+   hewan melayang berayun di atas alas bulat (`#pedestal`, bayangan mengecil saat naik), kartu berbalik saat jawaban dibuka;
+   nampan benda miring, angka & huruf = balok mainan, kotak jawaban berbalik; kartu pemain bertebal (barisan bawah dimiringkan);
+   podium bertingkat di layar akhir (`.podium-step`, makin banyak bintang makin tinggi).
+7. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
 
 ## Struktur
 

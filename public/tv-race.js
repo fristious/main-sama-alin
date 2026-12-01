@@ -1,36 +1,65 @@
-// Balap Putri di TV: arena Phaser 1920x1080. Jalan pelangi bergulir ke atas menuju istana; tiap pemain punya kereta
-// kencana yang melaju sendiri dan dibelokkan dengan setir HP (pesan "input" -1..1 = kecepatan belok).
-// Ramah anak: tidak ada tabrakan antar kereta, rintangan hanya memperlambat sebentar, yang tertinggal dipercepat,
-// semua pasti sampai istana. Lapor ke tv.js lewat opts.onCatch(pid, pts), onFinish(pid, place), onAllDone().
+// Balap Putri di TV: arena Phaser 1920x1080 dengan jalan pseudo-3D (gaya balap klasik): jalan pelangi menjauh ke
+// cakrawala, berkelok, pohon permen di kiri-kanan, istana tampak kecil di kejauhan lalu membesar.
+// Ringan untuk TV lemah: tanpa WebGL 3D sungguhan; jalan digambar sebagai potongan trapesium (±110 potongan/frame,
+// satu objek Graphics), benda lain gambar 2D yang diskalakan menurut jarak.
+// Tiap pemain punya kereta kencana yang melaju sendiri dan dibelokkan dengan setir HP (pesan "input" -1..1 = kecepatan
+// belok). Ramah anak: tidak ada tabrakan antar kereta, tikungan hanya hiasan (tidak menyeret kereta), rintangan hanya
+// memperlambat sebentar, yang tertinggal dipercepat, semua pasti sampai istana.
+// Lapor ke tv.js lewat opts.onCatch(pid, pts), onBump(pid), onFinish(pid, place), onAllDone(), onReady().
 (() => {
   const BASE = location.pathname.replace(/[^/]*$/, "");
   const W = 1920;
   const H = 1080;
-  const ROAD_L = 430;
-  const ROAD_R = 1490;
-  const Y0 = 720; // posisi layar untuk jarak kamera
   const TRACK = 34000; // panjang jalan (±63 dtk pada kecepatan dasar)
-  const BASE_SPEED = 540; // px/dtk
-  const STEER_SPEED = 950; // px/dtk saat setir penuh
+  const BASE_SPEED = 540; // satuan jarak/dtk
+  const STEER_SPEED = 1.8; // lebar-setengah-jalan/dtk saat setir penuh
   const MAX_GAP = 720; // jarak terjauh pemain terakhir di belakang yang terdepan
-  const CAR_W = 150;
+  const LX_MAX = 0.86; // batas kiri-kanan kereta (1 = tepi jalan)
+
+  // ---- proyeksi pseudo-3D ----
+  const SEG = 100; // panjang satu potongan jalan
+  const DRAW = 110; // jumlah potongan yang digambar (jarak pandang)
+  const ROAD_HALF = 1000; // setengah lebar jalan (satuan dunia)
+  const CAM_H = 1260; // tinggi kamera
+  const CAM_DEPTH = 0.84; // 1/tan(sudut pandang/2)
+  const HZ = 400; // garis cakrawala di layar
+  const NEAR = 60;
+  const Z_TRAIL = 980; // jarak kamera ke kereta paling belakang (kereta itu tampil dekat tepi bawah layar)
+  const SEG_FROM = -2500; // jalan dimulai sebelum garis start (kamera di belakang)
+  const CASTLE_D = TRACK + 950; // gerbang istana; kereta berhenti di TRACK+290
+  const CAR_WORLD = 300; // lebar kereta (satuan dunia)
+  const CAR_TEX_W = 220;
 
   // ---- Ganti gambar dengan sprite: isi path (relatif ke public/), mis. "race/kereta.webp". null = digambar kode. ----
-  // kereta: tampak belakang, menghadap atas, ±300x340, warna dasar putih/terang (diberi warna pemain lewat tint).
-  // putri: kepala/badan putri yang duduk di kereta (±200x200); bila diisi, hewan pemain tampil kecil di sampingnya.
-  // istana: gerbang istana selebar jalan (±1200x700). latar: ubin latar 1920x1024 yang bisa diulang vertikal.
+  // kereta: tampak BELAKANG (kamera di belakang kereta), ±440x440, alas roda di tepi bawah gambar, warna dasar putih/terang
+  //   (diberi warna pemain lewat tint). putri: kepala/badan putri yang duduk di kereta (±200x200); bila diisi, hewan pemain
+  //   tampil kecil di sampingnya. istana: gerbang istana tampak depan (±1200x700). latar: langit + bukit di belakang
+  //   cakrawala, 1920x400 (tepi bawah = cakrawala).
   const SPRITES = { kereta: null, putri: null, istana: null, latar: null };
 
   const ITEM = {
-    star: { emoji: "⭐", pts: 1, size: 96 },
-    heart: { emoji: "💖", pts: 1, size: 96 },
-    crown: { emoji: "👑", pts: 3, size: 120 },
+    star: { emoji: "⭐", pts: 1, size: 175 },
+    heart: { emoji: "💖", pts: 1, size: 175 },
+    crown: { emoji: "👑", pts: 3, size: 230 },
   };
+  const OBS = { mud: { w: 420, flat: true }, bush: { w: 380, flat: false } };
+  // pemandangan tepi jalan: [tekstur, lebar dunia]
+  const SCENERY = [["tree", 760], ["tree", 760], ["lolly", 300], ["shrub", 460], ["mush", 420], ["tree2", 640]];
   const MEDALS = ["🥇", "🥈", "🥉", "🏅"];
+  const RAINBOW = [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
+  const SKY_HAZE = 0xf3e6ff; // warna kabut di kejauhan
   const RUN_FW = 223;
   const RUN_FH = 250;
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  // campur dua warna 0xRRGGBB
+  const mix = (c1, c2, t) => {
+    const r = lerp((c1 >> 16) & 255, (c2 >> 16) & 255, t);
+    const g = lerp((c1 >> 8) & 255, (c2 >> 8) & 255, t);
+    const b = lerp(c1 & 255, c2 & 255, t);
+    return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+  };
 
   function loadPhaser() {
     if (window.Phaser) return Promise.resolve();
@@ -44,6 +73,32 @@
       });
     }
     return window.__phaserLoading;
+  }
+
+  // ---------- bentuk jalan (tikungan) ----------
+  function buildSegments() {
+    const segs = [];
+    const add = (n, curve) => {
+      for (let i = 0; i < n; i++) segs.push({ curve, i: segs.length, frame: -1, s1: null, s2: null });
+    };
+    // masuk-tahan-keluar tikungan dengan perubahan halus
+    const bend = (enter, hold, leave, curve) => {
+      for (let i = 0; i < enter; i++) add(1, curve * ((i + 1) / enter) ** 2);
+      add(hold, curve);
+      for (let i = 0; i < leave; i++) add(1, curve * (1 - (i + 1) / leave) ** 2);
+    };
+    const total = Math.ceil((CASTLE_D + DRAW * SEG + 2000 - SEG_FROM) / SEG);
+    add(Math.ceil((0 - SEG_FROM) / SEG) + 18, 0); // lurus di start
+    // pola tikungan lembut, diulang sampai mendekati istana
+    const plan = [[12, 22, 12, 2.2], [0, 14, 0, 0], [12, 20, 12, -2.6], [0, 8, 0, 0], [10, 16, 10, 1.6], [10, 16, 10, -1.6], [0, 16, 0, 0], [14, 26, 14, 3], [0, 10, 0, 0], [12, 24, 12, -2.2]];
+    const lastBend = Math.ceil((TRACK - 2500 - SEG_FROM) / SEG);
+    for (let k = 0; segs.length < lastBend; k++) {
+      const [e, h, l, c] = plan[k % plan.length];
+      if (c === 0) add(h, 0);
+      else bend(e, h, l, c);
+    }
+    add(Math.max(0, total - segs.length), 0); // lurus menuju istana
+    return segs;
   }
 
   let game = null;
@@ -62,7 +117,7 @@
 
       preload() {
         const emojis = [...Object.values(ITEM).map((i) => i.emoji), ...MEDALS, "🏰", "✨", "👑"];
-        for (const e of emojis) this.load.svg(`e-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 128, height: 128 });
+        for (const e of emojis) this.load.svg(`e-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 160, height: 160 });
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
         for (const pose of ["idle", "jump-3", "sorak"]) this.load.image(`alin-${pose}`, `${BASE}alin/${pose}.webp`);
         this.load.spritesheet("alin-run", `${BASE}alin/run-strip.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
@@ -72,13 +127,26 @@
       create() {
         scene = this;
         this.running = false;
-        this.camD = 0;
+        this.camD = -Z_TRAIL;
+        this.frameN = 0;
+        this.bgShift = 0;
+        this.segs = buildSegments();
         this.makeTextures();
-        this.bg = this.add.tileSprite(0, 0, W, H, SPRITES.latar ? "sp-latar" : "bg").setOrigin(0, 0);
-        this.startLine = this.add.image(W / 2, 0, "checker").setDepth(1);
-        this.finishLine = this.add.image(W / 2, 0, "checker").setDepth(1);
-        this.castle = this.add.image(W / 2, 0, SPRITES.istana ? "sp-istana" : "castle").setOrigin(0.5, 1).setDepth(2);
-        if (SPRITES.istana) this.castle.setDisplaySize(ROAD_R - ROAD_L + 160, (ROAD_R - ROAD_L + 160) * (this.castle.height / this.castle.width));
+        // latar: langit tetap, bukit jauh & dekat bergeser saat menikung (paralaks)
+        if (SPRITES.latar) this.add.image(0, HZ, "sp-latar").setOrigin(0, 1).setDisplaySize(W, HZ + 2).setDepth(0);
+        else {
+          this.add.image(0, 0, "sky").setOrigin(0, 0).setDepth(0);
+          this.farHills = this.add.tileSprite(0, HZ + 2, W, 220, "hills-far").setOrigin(0, 1).setDepth(1);
+          this.nearHills = this.add.tileSprite(0, HZ + 2, W, 150, "hills-near").setOrigin(0, 1).setDepth(1);
+          this.clouds = [0, 1, 2, 3].map((i) => {
+            const c = this.add.image(200 + i * 520, 90 + (i % 2) * 80, "cloud").setDepth(1).setScale(0.7 + (i % 3) * 0.2);
+            c.bx = c.x;
+            return c;
+          });
+        }
+        this.road = this.add.graphics().setDepth(2);
+        this.castle = this.add.image(0, 0, SPRITES.istana ? "sp-istana" : "castle").setOrigin(0.5, 1).setVisible(false);
+        this.makeScenery();
         this.items = [];
         this.cars = new Map();
         this.makeAlin();
@@ -95,64 +163,74 @@
       // ---------- gambar buatan kode (bisa diganti lewat SPRITES) ----------
       makeTextures() {
         const g = this.make.graphics({ add: false });
-        if (!SPRITES.latar && !this.textures.exists("bg")) {
-          const TH = 1024;
-          g.fillStyle(0x93d46f, 1).fillRect(0, 0, W, TH);
-          // rumput bertekstur + bunga kecil
-          for (let i = 0; i < 260; i++) {
-            const x = Math.random() < 0.5 ? Math.random() * (ROAD_L - 60) : ROAD_R + 60 + Math.random() * (W - ROAD_R - 60);
-            const y = Math.random() * TH;
-            if (i % 3) g.fillStyle(0x84c862, 1).fillEllipse(x, y, 26, 10);
-            else {
-              const c = [0xff8fc4, 0xfff27a, 0xffffff, 0xc9a6ff][i % 4];
-              g.fillStyle(c, 1).fillCircle(x, y, 7).fillStyle(0xffd34d, 1).fillCircle(x, y, 3);
-            }
-          }
-          // pohon permen kapas di kiri-kanan
-          for (const [x, y, s] of [[170, 140, 1], [300, 620, 0.8], [1700, 360, 1], [1790, 860, 0.85], [110, 900, 0.7]]) {
-            g.fillStyle(0x000000, 0.1).fillEllipse(x + 10, y + 70 * s, 150 * s, 40 * s);
-            g.fillStyle(0xb07b4f, 1).fillRect(x - 10 * s, y, 20 * s, 70 * s);
-            g.fillStyle(0xffa8d6, 1).fillCircle(x, y - 20 * s, 72 * s);
-            g.fillStyle(0xffc4e4, 1).fillCircle(x - 30 * s, y - 40 * s, 40 * s);
-          }
-          // tepi pelangi
-          const rainbow = [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
-          rainbow.forEach((c, i) => {
-            g.fillStyle(c, 1).fillRect(ROAD_L - 60 + i * 10, 0, 10, TH);
-            g.fillStyle(c, 1).fillRect(ROAD_R + 50 - i * 10, 0, 10, TH);
-          });
-          // jalan
-          g.fillStyle(0xffe1ef, 1).fillRect(ROAD_L, 0, ROAD_R - ROAD_L, TH);
-          g.fillStyle(0xffd2e7, 1);
-          for (let y = 0; y < TH; y += 128) g.fillRect(ROAD_L, y, ROAD_R - ROAD_L, 64);
-          // garis lajur putus-putus berbentuk hati kecil
-          const lanes = 4;
-          for (let l = 1; l < lanes; l++) {
-            const x = ROAD_L + ((ROAD_R - ROAD_L) * l) / lanes;
-            for (let y = 32; y < TH; y += 128) {
-              g.fillStyle(0xffffff, 0.9).fillCircle(x - 9, y, 11).fillCircle(x + 9, y, 11);
-              g.fillTriangle(x - 20, y + 4, x + 20, y + 4, x, y + 28);
-            }
-          }
-          g.generateTexture("bg", W, TH);
+        const tex = (key, w, h, draw) => {
+          if (this.textures.exists(key)) return;
+          draw();
+          g.generateTexture(key, w, h);
           g.clear();
-        }
-        if (!this.textures.exists("checker")) {
-          const cw = ROAD_R - ROAD_L;
-          for (let x = 0, i = 0; x < cw; x += 40, i++) {
-            g.fillStyle(i % 2 ? 0xffffff : 0x2b2140, 1).fillRect(x, 0, 40, 30);
-            g.fillStyle(i % 2 ? 0x2b2140 : 0xffffff, 1).fillRect(x, 30, 40, 30);
+        };
+        tex("sky", W, HZ + 4, () => {
+          g.fillGradientStyle(0x8fd3ff, 0x8fd3ff, 0xffe3f3, 0xffe3f3, 1).fillRect(0, 0, W, HZ + 4);
+          g.fillStyle(0xfff3b8, 0.45).fillCircle(1500, 120, 120);
+          g.fillStyle(0xffe27a, 1).fillCircle(1500, 120, 78);
+        });
+        tex("cloud", 300, 120, () => {
+          g.fillStyle(0xffffff, 0.95).fillEllipse(150, 70, 240, 80).fillEllipse(90, 62, 140, 80).fillEllipse(205, 58, 150, 86);
+        });
+        // bukit jauh (ungu muda, ada siluet menara) dan bukit dekat (hijau); ubin selebar layar yang bisa diulang
+        tex("hills-far", W, 220, () => {
+          g.fillStyle(0xd7c4f7, 1);
+          for (let x = -200; x < W + 200; x += 380) g.fillEllipse(x + 190, 220, 520, 300);
+          for (const x of [520, 1380]) {
+            g.fillRect(x - 18, 70, 36, 150).fillTriangle(x - 30, 72, x + 30, 72, x, 20);
+            g.fillRect(x + 30, 110, 28, 110).fillTriangle(x + 22, 112, x + 66, 112, x + 44, 72);
           }
-          g.generateTexture("checker", cw, 60);
-          g.clear();
-        }
-        if (!SPRITES.istana && !this.textures.exists("castle")) {
+        });
+        tex("hills-near", W, 150, () => {
+          g.fillStyle(0xa6dd82, 1);
+          for (let x = -100; x < W + 200; x += 300) g.fillEllipse(x + 150, 150, 460, 190);
+          g.fillStyle(0x97d473, 1);
+          for (let x = 50; x < W + 200; x += 420) g.fillEllipse(x, 150, 360, 120);
+        });
+        // pohon permen kapas
+        tex("tree", 300, 380, () => {
+          g.fillStyle(0x000000, 0.12).fillEllipse(150, 368, 190, 26);
+          g.fillStyle(0xb07b4f, 1).fillRect(136, 210, 28, 160);
+          g.fillStyle(0xff9fd0, 1).fillCircle(150, 150, 110);
+          g.fillStyle(0xffb8dc, 1).fillCircle(105, 120, 62).fillCircle(200, 130, 58);
+          g.fillStyle(0xffd6ec, 1).fillCircle(120, 95, 30);
+        });
+        tex("tree2", 280, 380, () => {
+          g.fillStyle(0x000000, 0.12).fillEllipse(140, 368, 170, 24);
+          g.fillStyle(0x9c6a48, 1).fillRect(127, 230, 26, 140);
+          g.fillStyle(0x5cb852, 1).fillCircle(140, 170, 105);
+          g.fillStyle(0x6fcf63, 1).fillCircle(100, 140, 55).fillCircle(185, 150, 55);
+          for (const [x, y] of [[90, 190], [170, 110], [200, 210], [130, 230], [110, 120]]) g.fillStyle(0xff6b6b, 1).fillCircle(x, y, 13);
+        });
+        tex("lolly", 160, 380, () => {
+          g.fillStyle(0x000000, 0.1).fillEllipse(80, 372, 70, 14);
+          g.fillStyle(0xffffff, 1).fillRect(74, 140, 12, 232);
+          RAINBOW.forEach((c, i) => g.fillStyle(c, 1).fillCircle(80, 80, 76 - i * 12));
+          g.fillStyle(0xffffff, 0.35).fillCircle(56, 56, 16);
+        });
+        tex("shrub", 240, 150, () => {
+          g.fillStyle(0x000000, 0.12).fillEllipse(120, 140, 220, 22);
+          g.fillStyle(0x4fae4a, 1).fillCircle(70, 90, 56).fillCircle(170, 90, 56).fillCircle(120, 62, 60);
+          for (const [x, y] of [[64, 72], [118, 34], [170, 70], [100, 100], [150, 110], [196, 104]]) g.fillStyle(0xff8fc4, 1).fillCircle(x, y, 12).fillStyle(0xfff27a, 1).fillCircle(x, y, 5);
+        });
+        tex("mush", 220, 230, () => {
+          g.fillStyle(0x000000, 0.12).fillEllipse(110, 222, 160, 18);
+          g.fillStyle(0xfff6e9, 1).fillRoundedRect(76, 110, 68, 112, 24);
+          g.fillStyle(0x6e5aa8, 1).fillRoundedRect(96, 160, 28, 50, 14);
+          g.fillStyle(0xff6b6b, 1).fillEllipse(110, 100, 220, 150);
+          g.fillStyle(0xffffff, 1).fillCircle(70, 80, 14).fillCircle(130, 52, 16).fillCircle(160, 100, 12).fillCircle(104, 108, 10);
+        });
+        tex("castle", 1200, 700, () => {
           const cw = 1200;
           const ch = 700;
           const wall = 0xffc2de;
           const dark = 0xf59ac4;
           const roof = 0xa685ff;
-          // menara: [x tengah, lebar, tinggi]
           const towers = [[110, 170, 560], [cw - 110, 170, 560], [360, 150, 470], [cw - 360, 150, 470], [cw / 2, 220, 660]];
           for (const [x, w, h] of towers) {
             g.fillStyle(wall, 1).fillRect(x - w / 2, ch - h, w, h);
@@ -163,62 +241,78 @@
           }
           g.fillStyle(wall, 1).fillRect(110, ch - 300, cw - 220, 300);
           for (let x = 110; x < cw - 110; x += 70) g.fillStyle(wall, 1).fillRect(x, ch - 340, 40, 40);
-          // gerbang
           g.fillStyle(0x6e5aa8, 1).fillRoundedRect(cw / 2 - 150, ch - 260, 300, 260, { tl: 150, tr: 150, bl: 0, br: 0 });
           g.fillStyle(0xffe066, 1).fillCircle(cw / 2, ch - 300, 30);
-          // bendera
           for (const [x, h, w] of [[110, 560, 170], [cw - 110, 560, 170], [cw / 2, 660, 220]]) {
             const top = ch - h - w * 0.95;
             g.fillStyle(0x8f6a4a, 1).fillRect(x - 3, top - 70, 6, 70);
             g.fillStyle(0xff6fb5, 1).fillTriangle(x + 3, top - 70, x + 3, top - 36, x + 60, top - 53);
           }
-          g.generateTexture("castle", cw, ch);
-          g.clear();
-        }
-        if (!this.textures.exists("mud")) {
-          g.fillStyle(0x8a5a3c, 1).fillEllipse(80, 50, 160, 84);
-          g.fillStyle(0x9c6a48, 1).fillEllipse(70, 44, 110, 50);
-          g.fillStyle(0xb88560, 0.8).fillCircle(50, 38, 9).fillCircle(104, 58, 7);
-          g.generateTexture("mud", 160, 100);
-          g.clear();
-        }
-        if (!this.textures.exists("bush")) {
-          g.fillStyle(0x000000, 0.12).fillEllipse(80, 108, 150, 34);
-          g.fillStyle(0x4fae4a, 1).fillCircle(50, 66, 42).fillCircle(110, 66, 42).fillCircle(80, 40, 44);
-          for (const [x, y] of [[44, 50], [86, 26], [118, 58], [72, 74], [102, 88]]) g.fillStyle(0xff8fc4, 1).fillCircle(x, y, 11).fillStyle(0xfff27a, 1).fillCircle(x, y, 4);
-          g.generateTexture("bush", 160, 126);
-          g.clear();
-        }
+        });
+        // genangan lumpur (tampak miring, digepengkan saat digambar) dan semak rintangan
+        tex("mud", 200, 100, () => {
+          g.fillStyle(0x8a5a3c, 1).fillEllipse(100, 50, 200, 96);
+          g.fillStyle(0x9c6a48, 1).fillEllipse(90, 44, 140, 56);
+          g.fillStyle(0xb88560, 0.8).fillCircle(64, 38, 11).fillCircle(130, 60, 9);
+        });
+        tex("bush", 200, 170, () => {
+          g.fillStyle(0x000000, 0.14).fillEllipse(100, 158, 190, 26);
+          g.fillStyle(0x3f9c3c, 1).fillCircle(56, 104, 54).fillCircle(144, 104, 54).fillCircle(100, 66, 58);
+          g.fillStyle(0x4fae4a, 1).fillCircle(70, 94, 36).fillCircle(124, 78, 34);
+          for (const [x, y] of [[54, 82], [100, 40], [148, 86], [84, 112], [124, 124]]) g.fillStyle(0xff8fc4, 1).fillCircle(x, y, 12).fillStyle(0xfff27a, 1).fillCircle(x, y, 5);
+        });
         g.destroy();
       }
 
-      /** Tekstur kereta per warna pemain (bila tidak pakai sprite). */
+      /** Kereta kencana tampak belakang per warna pemain (bila tidak pakai sprite). Alas roda = tepi bawah. */
       carTexture(color) {
         const key = `car-${color}`;
         if (this.textures.exists(key)) return key;
         const c = Phaser.Display.Color.HexStringToColor(color).color;
+        const darker = mix(c, 0x2b2140, 0.25);
         const g = this.make.graphics({ add: false });
-        const w = 170;
-        const h = 190;
-        g.fillStyle(0x000000, 0.18).fillEllipse(w / 2, h - 14, 170, 36);
-        // roda
-        for (const x of [16, w - 16]) {
-          g.fillStyle(0x6e4b2a, 1).fillRoundedRect(x - 16, 98, 32, 78, 14);
-          g.fillStyle(0xffd34d, 1).fillRoundedRect(x - 6, 104, 12, 66, 6);
+        const w = CAR_TEX_W;
+        const h = 230;
+        g.fillStyle(0x000000, 0.2).fillEllipse(w / 2, h - 10, 210, 30);
+        // roda belakang (tampak dari belakang: lonjong tegak)
+        for (const x of [24, w - 24]) {
+          g.fillStyle(0x6e4b2a, 1).fillRoundedRect(x - 20, h - 92, 40, 86, 18);
+          g.fillStyle(0xffd34d, 1).fillRoundedRect(x - 7, h - 84, 14, 70, 7);
         }
-        // badan bulat
-        g.fillStyle(c, 1).fillRoundedRect(26, 40, w - 52, 136, 56);
-        g.fillStyle(0xffffff, 0.28).fillRoundedRect(38, 50, 30, 100, 15);
-        // hiasan emas
-        g.lineStyle(7, 0xffd34d, 1).strokeRoundedRect(26, 40, w - 52, 136, 56);
-        g.fillStyle(0xffd34d, 1).fillRect(26, 150, w - 52, 10);
-        // jendela belakang (tempat putri)
-        g.fillStyle(0xfff6e9, 1).fillRoundedRect(50, 58, w - 100, 70, 30);
+        // badan labu bulat
+        g.fillStyle(darker, 1).fillRoundedRect(36, 46, w - 72, 160, 64);
+        g.fillStyle(c, 1).fillRoundedRect(40, 40, w - 80, 156, 60);
+        g.fillStyle(0xffffff, 0.3).fillRoundedRect(54, 52, 26, 120, 13);
+        g.lineStyle(7, 0xffd34d, 1).strokeRoundedRect(40, 40, w - 80, 156, 60);
+        // pijakan & lampu belakang hati
+        g.fillStyle(0xffd34d, 1).fillRoundedRect(46, 172, w - 92, 16, 8);
+        for (const x of [66, w - 66]) {
+          g.fillStyle(0xff4d8d, 1).fillCircle(x - 6, 150, 8).fillCircle(x + 6, 150, 8).fillTriangle(x - 14, 153, x + 14, 153, x, 168);
+        }
+        // jendela belakang (tempat putri/hewan)
+        g.fillStyle(0xfff6e9, 1).fillRoundedRect(64, 58, w - 128, 78, 34);
         // mahkota kecil di atap
-        g.fillStyle(0xffd34d, 1).fillTriangle(62, 40, 74, 14, 86, 40).fillTriangle(78, 40, 85, 4, 92, 40).fillTriangle(84, 40, 96, 14, 108, 40);
+        g.fillStyle(0xffd34d, 1).fillTriangle(86, 42, 98, 14, 110, 42).fillTriangle(102, 42, 110, 2, 118, 42).fillTriangle(110, 42, 122, 14, 134, 42);
         g.generateTexture(key, w, h);
         g.destroy();
         return key;
+      }
+
+      makeScenery() {
+        this.scenery = [];
+        let side = 1;
+        for (let d = 200; d < CASTLE_D + 600; d += 240 + Math.random() * 260) {
+          side = Math.random() < 0.75 ? -side : side;
+          const [key, w] = SCENERY[Math.floor(Math.random() * SCENERY.length)];
+          const lx = side * (1.45 + Math.random() * 1.4);
+          const img = this.add.image(0, 0, key).setOrigin(0.5, 1).setVisible(false);
+          this.scenery.push({ d, lx, w, img });
+          // kadang sepasang di kedua sisi
+          if (Math.random() < 0.3) {
+            const [k2, w2] = SCENERY[Math.floor(Math.random() * SCENERY.length)];
+            this.scenery.push({ d: d + 60, lx: -side * (1.5 + Math.random() * 1.4), w: w2, img: this.add.image(0, 0, k2).setOrigin(0.5, 1).setVisible(false) });
+          }
+        }
       }
 
       makeCar(p, i, n) {
@@ -226,30 +320,32 @@
         const body = SPRITES.kereta
           ? this.add.image(0, 0, "sp-kereta").setTint(Phaser.Display.Color.HexStringToColor(p.color).color)
           : this.add.image(0, 0, this.carTexture(p.color));
-        body.setDisplaySize(CAR_W + 20, (CAR_W + 20) * (body.height / body.width));
+        body.setOrigin(0.5, 1);
+        body.setDisplaySize(CAR_TEX_W, CAR_TEX_W * (body.height / body.width));
+        const top = -body.displayHeight; // atap kereta
         const parts = [body];
         if (SPRITES.putri) {
-          parts.push(this.add.image(0, -40, "sp-putri").setDisplaySize(96, 96));
-          parts.push(this.add.image(58, -76, `a-${code(p.avatar)}`).setDisplaySize(52, 52));
+          parts.push(this.add.image(0, top + 96, "sp-putri").setDisplaySize(100, 100));
+          parts.push(this.add.image(66, top + 50, `a-${code(p.avatar)}`).setDisplaySize(56, 56));
         } else {
-          parts.push(this.add.image(0, -36, `a-${code(p.avatar)}`).setDisplaySize(78, 78));
-          parts.push(this.add.image(0, -86, `e-${code("👑")}`).setDisplaySize(48, 48));
+          parts.push(this.add.image(0, top + 96, `a-${code(p.avatar)}`).setDisplaySize(82, 82));
+          parts.push(this.add.image(0, top - 8, `e-${code("👑")}`).setDisplaySize(52, 52));
         }
-        const name = this.add.text(0, 92, p.name, { fontFamily: "'Baloo 2', sans-serif", fontSize: "32px", fontStyle: "800", color: "#ffffff", stroke: "#2b2140", strokeThickness: 8 }).setOrigin(0.5, 0);
+        const name = this.add.text(0, top - 40, p.name, { fontFamily: "'Baloo 2', sans-serif", fontSize: "34px", fontStyle: "800", color: "#ffffff", stroke: "#2b2140", strokeThickness: 8 }).setOrigin(0.5, 1);
         parts.push(name);
         c.add(parts);
         c.car = body;
+        c.top = top;
         c.medal = null;
-        // keadaan balapan
         c.pid = p.pid;
-        c.lane = n > 1 ? -0.75 + (1.5 * i) / (n - 1) : 0;
+        c.lane = n > 1 ? -0.7 + (1.4 * i) / (n - 1) : 0;
         this.resetCar(c);
         return c;
       }
 
       resetCar(c) {
         c.d = 0;
-        c.px = W / 2 + c.lane * ((ROAD_R - ROAD_L) / 2 - 90);
+        c.lx = c.lane * LX_MAX * 0.95;
         c.v = 0;
         c.boostT = 0;
         c.slowT = 0;
@@ -288,13 +384,13 @@
           // pemain baru di tengah balapan: muncul di belakang pemain terakhir
           if (this.running) car.d = Math.max(0, Math.min(...[...this.cars.values()].map((o) => o.d)) - 200);
           this.cars.set(p.pid, car);
-          this.mini.set(p.pid, this.add.image(0, 0, key).setDisplaySize(54, 54).setDepth(20));
+          this.mini.set(p.pid, this.add.image(0, 0, key).setDisplaySize(54, 54).setDepth(100001));
         });
       }
 
       makeAlin() {
         if (!this.anims.exists("alin-lari")) this.anims.create({ key: "alin-lari", frames: this.anims.generateFrameNumbers("alin-run", { start: 0, end: 15 }), frameRate: 18, repeat: -1 });
-        this.alin = this.add.sprite(215, H - 30, "alin-idle").setOrigin(0.5, 1).setDepth(15);
+        this.alin = this.add.sprite(170, H - 20, "alin-idle").setOrigin(0.5, 1).setDepth(100000);
         this.alin.busy = false;
         this.alinPose("idle");
       }
@@ -303,12 +399,12 @@
         const a = this.alin;
         if (pose === "run") {
           if (!a.anims.isPlaying) a.play("alin-lari");
-          a.setScale(230 / RUN_FH);
+          a.setScale(210 / RUN_FH);
           return;
         }
         a.anims.stop();
         a.setTexture(`alin-${pose}`);
-        a.setScale(220 / (a.frame.realHeight || a.height));
+        a.setScale(200 / (a.frame.realHeight || a.height));
       }
 
       alinJump() {
@@ -316,15 +412,15 @@
         if (a.busy) return;
         a.busy = true;
         this.alinPose("jump-3");
-        this.tweens.add({ targets: a, y: H - 150, duration: 260, yoyo: true, ease: "Quad.easeOut", onComplete: () => ((a.busy = false), (a.y = H - 30)) });
+        this.tweens.add({ targets: a, y: H - 140, duration: 260, yoyo: true, ease: "Quad.easeOut", onComplete: () => ((a.busy = false), (a.y = H - 20)) });
       }
 
       makeMinimap() {
-        const x = 1770;
-        const g = this.add.graphics().setDepth(19);
-        g.fillStyle(0xffffff, 0.75).fillRoundedRect(x - 14, 200, 28, 760, 14);
-        g.fillStyle(0xff8fc4, 1).fillRoundedRect(x - 6, 210, 12, 740, 6);
-        this.add.image(x, 160, `e-${code("🏰")}`).setDisplaySize(90, 90).setDepth(19);
+        const x = 1840;
+        const g = this.add.graphics().setDepth(100000);
+        g.fillStyle(0xffffff, 0.7).fillRoundedRect(x - 14, 250, 28, 720, 14);
+        g.fillStyle(0xff8fc4, 1).fillRoundedRect(x - 6, 260, 12, 700, 6);
+        this.add.image(x, 210, `e-${code("🏰")}`).setDisplaySize(84, 84).setDepth(100000);
         this.mini = new Map();
         this.miniX = x;
       }
@@ -335,17 +431,17 @@
         this.t = 0;
         this.placeN = 0;
         this.doneSent = false;
-        this.camD = 0;
+        this.camD = -Z_TRAIL;
         this.nextRow = 900;
         for (const it of this.items) it.img.destroy();
         this.items = [];
         let i = 0;
         for (const c of this.cars.values()) {
-          c.lane = this.cars.size > 1 ? -0.75 + (1.5 * i++) / (this.cars.size - 1) : 0;
+          c.lane = this.cars.size > 1 ? -0.7 + (1.4 * i++) / (this.cars.size - 1) : 0;
           this.resetCar(c);
         }
         this.alin.busy = false;
-        this.alin.y = H - 30;
+        this.alin.y = H - 20;
       }
 
       halt() {
@@ -353,7 +449,7 @@
         for (const it of this.items) it.img.destroy();
         this.items = [];
         this.alin.busy = false;
-        this.alin.y = H - 30;
+        this.alin.y = H - 20;
         this.alinPose("sorak");
       }
 
@@ -363,39 +459,39 @@
         c.boostT = Math.max(c.boostT, 3);
         c.slowT = 0;
         c.spin = 0;
-        this.burst(c.x, c.y, [0xff8fc4, 0xffe066, 0x9775fa, 0x4dabf7], 26);
-        const sp = this.add.image(c.x, c.y - 60, `e-${code("✨")}`).setDisplaySize(150, 150).setDepth(12);
-        this.tweens.add({ targets: sp, y: sp.y - 140, alpha: 0, scale: sp.scale * 1.6, duration: 900, onComplete: () => sp.destroy() });
+        this.burst(c.x, c.y - 80, [0xff8fc4, 0xffe066, 0x9775fa, 0x4dabf7], 26);
+        const sp = this.add.image(c.x, c.y - 160, `e-${code("✨")}`).setDisplaySize(170, 170).setDepth(100000);
+        this.tweens.add({ targets: sp, y: sp.y - 160, alpha: 0, scale: sp.scale * 1.6, duration: 900, onComplete: () => sp.destroy() });
         // hujan bintang di depan semua kereta
         for (const o of this.cars.values()) {
           if (o.finished) continue;
-          for (let k = 0; k < 3; k++) this.addItem("star", clamp(o.px + (k - 1) * 150, ROAD_L + 70, ROAD_R - 70), Math.min(TRACK - 200, o.d + 420 + k * 170));
+          for (let k = 0; k < 3; k++) this.addItem("star", clamp(o.lx + (k - 1) * 0.28, -0.8, 0.8), Math.min(TRACK - 200, o.d + 520 + k * 200));
         }
       }
 
-      // ---------- benda di jalan ----------
-      addItem(kind, x, d) {
-        const isObs = kind === "mud" || kind === "bush";
-        const img = isObs ? this.add.image(x, 0, kind).setDepth(3) : this.add.image(x, 0, `e-${code(ITEM[kind].emoji)}`).setDisplaySize(ITEM[kind].size, ITEM[kind].size).setDepth(4);
-        if (kind === "crown") this.tweens.add({ targets: img, scale: { from: img.scale * 0.9, to: img.scale * 1.12 }, yoyo: true, repeat: -1, duration: 320 });
-        else if (!isObs) this.tweens.add({ targets: img, angle: { from: -8, to: 8 }, yoyo: true, repeat: -1, duration: 600 + Math.random() * 300 });
-        this.items.push({ kind, x, d, img, alive: true, obs: isObs });
+      // ---------- benda di jalan (lx: -1..1 dari tengah jalan, d: jarak) ----------
+      addItem(kind, lx, d) {
+        const obs = OBS[kind];
+        const img = obs ? this.add.image(0, 0, kind) : this.add.image(0, 0, `e-${code(ITEM[kind].emoji)}`);
+        img.setOrigin(0.5, 1).setVisible(false);
+        const w = obs ? obs.w : ITEM[kind].size;
+        this.items.push({ kind, lx, d, img, w, alive: true, obs: !!obs, flat: obs?.flat, phase: Math.random() * 6 });
       }
 
       spawnRows() {
         const cars = [...this.cars.values()];
-        while (this.nextRow < this.camD + 1400 && this.nextRow < TRACK - 400) {
+        while (this.nextRow < this.camD + 7500 && this.nextRow < TRACK - 400) {
           const d = this.nextRow;
           this.nextRow += 230 + Math.random() * 140;
           const near = () => {
             // separuh benda muncul di jalur salah satu pemain (supaya Alin juga sering dapat)
-            if (cars.length && Math.random() < 0.5) return clamp(cars[Math.floor(Math.random() * cars.length)].px + (Math.random() - 0.5) * 260, ROAD_L + 70, ROAD_R - 70);
-            return ROAD_L + 70 + Math.random() * (ROAD_R - ROAD_L - 140);
+            if (cars.length && Math.random() < 0.5) return clamp(cars[Math.floor(Math.random() * cars.length)].lx + (Math.random() - 0.5) * 0.5, -0.82, 0.82);
+            return -0.82 + Math.random() * 1.64;
           };
           const r = Math.random();
           if (r < 0.14 && d > 2500) {
             // rintangan tidak pernah tepat di depan semua pemain: cukup lebar jalan untuk menghindar
-            this.addItem(Math.random() < 0.6 ? "mud" : "bush", ROAD_L + 90 + Math.random() * (ROAD_R - ROAD_L - 180), d);
+            this.addItem(Math.random() < 0.6 ? "mud" : "bush", -0.72 + Math.random() * 1.44, d);
           } else {
             const n = Math.random() < 0.35 ? 2 : 1;
             for (let k = 0; k < n; k++) {
@@ -409,62 +505,67 @@
       collect(it, c) {
         it.alive = false;
         if (it.obs) {
-          // rintangan: berputar lucu dan melambat sebentar (tanpa hukuman bintang)
+          // rintangan: kereta berputar lucu dan melambat sebentar (tanpa hukuman bintang)
           c.slowT = 1.1;
           c.spin = 1;
           c.safeT = 2;
           opts.onBump?.(c.pid);
-          this.tweens.add({ targets: it.img, alpha: 0.35, duration: 300 });
-          this.burst(c.x, c.y + 20, it.kind === "mud" ? [0x8a5a3c, 0xb88560] : [0x4fae4a, 0xff8fc4], 10);
+          it.img.setAlpha(0.4);
+          this.burst(c.x, c.y - 20, it.kind === "mud" ? [0x8a5a3c, 0xb88560] : [0x4fae4a, 0xff8fc4], 10);
           return;
         }
         const pts = ITEM[it.kind].pts;
         opts.onCatch?.(c.pid, pts);
-        this.tweens.add({ targets: it.img, x: c.x, y: c.y - 30, scale: 0.15, alpha: 0, duration: 200, onComplete: () => it.img.destroy() });
-        const txt = this.add.text(c.x, c.y - 150, `+${pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: pts > 1 ? "72px" : "56px", fontStyle: "800", color: pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5).setDepth(12);
+        it.done = true; // tidak lagi diposisikan oleh layout
+        this.tweens.add({ targets: it.img, x: c.x, y: c.y - 120, scale: 0.1, alpha: 0, duration: 220, onComplete: () => it.img.destroy() });
+        const txt = this.add.text(c.x, c.y - c.sc * 330, `+${pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: pts > 1 ? "76px" : "60px", fontStyle: "800", color: pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5).setDepth(100000);
         this.tweens.add({ targets: txt, y: txt.y - 90, alpha: 0, duration: 800, ease: "Cubic.easeOut", onComplete: () => txt.destroy() });
         if (it.kind === "crown") {
           c.boostT = Math.max(c.boostT, 2.2);
-          this.burst(c.x, c.y, [0xffc145, 0xffffff], 18);
+          this.burst(c.x, c.y - 80, [0xffc145, 0xffffff], 18);
           this.alinJump();
-        } else this.burst(c.x, c.y - 20, [0xffffff], 6);
+        } else this.burst(c.x, c.y - 100, [0xffffff], 6);
       }
 
       burst(x, y, colors, n = 14) {
         for (let i = 0; i < n; i++) {
-          const d = this.add.circle(x, y, 8 + Math.random() * 7, colors[i % colors.length], 1).setDepth(11);
+          const d = this.add.circle(x, y, 8 + Math.random() * 7, colors[i % colors.length], 1).setDepth(99999);
           const a = Math.random() * Math.PI * 2;
           const r = 80 + Math.random() * 100;
           this.tweens.add({ targets: d, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r - 40, alpha: 0, scale: 0.3, duration: 500 + Math.random() * 300, onComplete: () => d.destroy() });
         }
       }
 
+      // jejak pelangi saat melesat: keluar dari belakang kereta lalu mendekat ke kamera (turun & membesar)
       trail(c) {
-        const colors = [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
-        const d = this.add.circle(c.x + (Math.random() - 0.5) * 60, c.y + 80, 14, colors[Math.floor(Math.random() * colors.length)], 0.9).setDepth(4);
-        this.tweens.add({ targets: d, y: d.y + 120, alpha: 0, scale: 0.3, duration: 500, onComplete: () => d.destroy() });
+        const d = this.add.circle(c.x + (Math.random() - 0.5) * 120 * c.sc, c.y - 20 * c.sc, 16 * c.sc + 4, RAINBOW[Math.floor(Math.random() * RAINBOW.length)], 0.9).setDepth(c.depth - 1);
+        this.tweens.add({ targets: d, y: d.y + 160, x: d.x + (d.x - W / 2) * 0.15, alpha: 0, scale: 2.2, duration: 450, onComplete: () => d.destroy() });
       }
 
       finishCar(c) {
         c.finished = true;
         c.place = ++this.placeN;
         opts.onFinish?.(c.pid, c.place);
-        c.medal = this.add.image(0, -150, `e-${code(MEDALS[Math.min(c.place, 4) - 1])}`).setDisplaySize(90, 90);
+        c.medal = this.add.image(0, c.top - 120, `e-${code(MEDALS[Math.min(c.place, 4) - 1])}`).setDisplaySize(100, 100);
         c.add(c.medal);
-        this.tweens.add({ targets: c.medal, y: -170, yoyo: true, repeat: -1, duration: 420, ease: "Sine.easeInOut" });
-        this.burst(c.x, c.y - 40, [0xff8fc4, 0xffe066, 0x4dabf7, 0x69db7c], 24);
+        this.tweens.add({ targets: c.medal, y: c.top - 145, yoyo: true, repeat: -1, duration: 420, ease: "Sine.easeInOut" });
+        this.burst(c.x, c.y - 120, [0xff8fc4, 0xffe066, 0x4dabf7, 0x69db7c], 24);
         if (c.place === 1) this.alinJump();
       }
 
       // ---------- tiap frame ----------
       update() {
         // Waktu nyata dalam langkah kecil: di TV yang lambat (fps rendah) balapan tetap berjalan dengan kecepatan
-        // yang sama dan bintang/rintangan tidak terlewati di antara dua frame.
+        // yang sama dan bintang/rintangan tidak terlewati di antara dua frame. Gambar hanya sekali per frame.
         const now = performance.now();
         const dt = Math.min(0.5, this.lastT ? (now - this.lastT) / 1000 : 0.016);
         this.lastT = now;
         const n = Math.max(1, Math.ceil(dt / 0.04));
         for (let i = 0; i < n; i++) this.step(dt / n);
+        const t1 = performance.now();
+        this.layout(dt);
+        // beban skrip per frame (rata-rata bergerak), untuk memeriksa kelancaran di TV lewat debug()
+        this.cpuMs = (this.cpuMs ?? 0) * 0.9 + (performance.now() - t1) * 0.1;
       }
 
       step(dt) {
@@ -491,12 +592,19 @@
             let s = steer.get(c.pid) ?? 0;
             s = Math.abs(s) < 0.08 ? 0 : s;
             c.steerS += (s - c.steerS) * Math.min(1, dt * 10);
-            if (!c.finished) c.px = clamp(c.px + c.steerS * STEER_SPEED * dt, ROAD_L + 75, ROAD_R - 75);
-            else c.px += (W / 2 + (c.place % 2 ? -1 : 1) * Math.min(c.place - 1, 4) * 90 - c.px) * Math.min(1, dt * 2);
+            if (!c.finished) c.lx = clamp(c.lx + c.steerS * STEER_SPEED * dt, -LX_MAX, LX_MAX);
+            else c.lx += ((c.place % 2 ? -1 : 1) * Math.min(c.place - 1, 4) * 0.2 - c.lx) * Math.min(1, dt * 2);
             if (!c.finished && c.d >= TRACK) this.finishCar(c);
-            if (c.boostT > 0 && (c.trailT -= dt) <= 0) {
-              c.trailT = 0.04;
+            if (c.boostT > 0 && c.x !== undefined && (c.trailT -= dt) <= 0) {
+              c.trailT = 0.045;
               this.trail(c);
+            }
+            // ambil bintang / kena rintangan
+            if (!c.finished) {
+              for (const it of this.items) {
+                if (!it.alive || (it.obs && c.safeT > 0)) continue;
+                if (Math.abs(it.lx - c.lx) < (it.obs ? 0.2 : 0.19) && Math.abs(it.d - c.d) < 70) this.collect(it, c);
+              }
             }
           }
           const done = cars.length && cars.every((c) => c.finished);
@@ -506,52 +614,190 @@
             this.time.delayedCall(2500, () => opts.onAllDone?.());
           }
         }
-        // kamera: semua kereta tetap di layar, istana berhenti di atas
-        const ds = cars.map((c) => c.d);
-        if (ds.length) {
-          const maxD = Math.max(...ds);
-          const minD = Math.min(...ds);
-          const target = clamp((maxD + minD) / 2, maxD - 470, minD + 250);
-          this.camD += (Math.min(target, TRACK + 150) - this.camD) * Math.min(1, dt * 4);
+        // kamera mengikuti kereta paling belakang (semua kereta tetap tampak di depannya), berhenti di depan istana
+        if (cars.length) {
+          const target = Math.min(Math.min(...cars.map((c) => c.d)) - Z_TRAIL, TRACK + 290 - Z_TRAIL - 120);
+          this.camD += (target - this.camD) * Math.min(1, dt * 4);
+          // latar bergeser ke arah berlawanan tikungan
+          const seg = this.segAt(this.camD + Z_TRAIL);
+          this.bgShift += (seg ? seg.curve : 0) * Math.max(...cars.map((c) => c.v)) * dt * 0.05;
         }
-        this.layout(dt);
+      }
+
+      segAt(d) {
+        return this.segs[Math.floor((d - SEG_FROM) / SEG)];
+      }
+
+      /** Proyeksikan titik jalan (d, lx) ke layar memakai potongan yang sudah digambar frame ini. */
+      project(d, lx) {
+        const seg = this.segAt(d);
+        if (!seg || seg.frame !== this.frameN) return null;
+        const t = clamp((d - (seg.i * SEG + SEG_FROM)) / SEG, 0, 1);
+        const a = seg.s1;
+        const b = seg.s2;
+        const s = lerp(a.s, b.s, t);
+        return { x: lerp(a.x, b.x, t) + s * lx * ROAD_HALF * (W / 2), y: lerp(a.y, b.y, t), s, z: lerp(a.z, b.z, t) };
+      }
+
+      // ---------- gambar jalan & posisi semua benda ----------
+      layout(dt = 0) {
+        this.frameN++;
+        this.drawRoad();
+        if (this.farHills) {
+          this.farHills.tilePositionX = this.bgShift * 0.4;
+          this.nearHills.tilePositionX = this.bgShift;
+          // awan berarak pelan dan ikut bergeser sedikit saat menikung
+          for (const c of this.clouds) {
+            c.bx += dt * 14;
+            const span = W + 600;
+            c.x = ((((c.bx - this.bgShift * 0.2) % span) + span) % span) - 300;
+          }
+        }
+        const depthOf = (z) => 90000 - z / 10;
+        const place = (img, d, lx, worldW, lift = 0) => {
+          const p = this.project(d, lx);
+          if (!p || p.z < NEAR * 2) return img.setVisible(false), null;
+          const px = p.s * worldW * (W / 2);
+          if (px < 3) return img.setVisible(false), null;
+          img.setVisible(true).setPosition(p.x, p.y - lift * p.s * (W / 2)).setDepth(depthOf(p.z));
+          img.setScale(px / img.width);
+          return p;
+        };
+        // istana
+        place(this.castle, CASTLE_D, 0, ROAD_HALF * 2.5);
+        // pemandangan
+        for (const s of this.scenery) place(s.img, s.d, s.lx, s.w);
+        // benda di jalan
+        const now = performance.now() / 1000;
+        for (const it of this.items) {
+          if (!it.img.active || it.done) continue;
+          // sudah dilewati semua kereta: buang (tidak menutupi layar di depan kamera)
+          if (it.d < this.camD + Z_TRAIL - 160) {
+            it.img.destroy();
+            continue;
+          }
+          const bob = it.obs ? 0 : 60 + Math.sin(now * 3 + it.phase) * 25;
+          const p = place(it.img, it.d, it.lx, it.w, bob);
+          if (p && it.flat) it.img.setScale(it.img.scaleX, it.img.scaleX * 0.5);
+          if (p && !it.obs) it.img.setAngle(Math.sin(now * 2.4 + it.phase) * 10);
+        }
+        this.items = this.items.filter((it) => it.img.active);
+        // kereta
+        for (const c of this.cars.values()) {
+          const p = this.project(c.d, c.lx);
+          if (!p) {
+            c.setVisible(false);
+            continue;
+          }
+          c.sc = (p.s * CAR_WORLD * (W / 2)) / CAR_TEX_W;
+          c.setVisible(true).setPosition(p.x, p.y).setDepth(depthOf(p.z) + 1);
+          c.x = p.x;
+          c.y = p.y;
+          // berputar (kena rintangan) = kereta tampak berbalik (lebar menyusut lalu kembali), bergoyang saat belok
+          let sx = 1;
+          if (c.spin > 0) {
+            c.spin = Math.max(0, c.spin - dt * 1.1);
+            sx = Math.cos((1 - c.spin) * Math.PI * 4);
+            c.angle = 0;
+          } else c.angle = c.steerS * 7;
+          c.setScale(c.sc * (Math.abs(sx) < 0.15 ? 0.15 * Math.sign(sx || 1) : sx), c.sc);
+          c.car.y = c.boostT > 0 ? Math.sin(performance.now() / 40) * 4 : 0;
+          const m = this.mini.get(c.pid);
+          if (m) m.setPosition(this.miniX, 960 - (clamp(c.d, 0, TRACK) / TRACK) * 700);
+        }
         if (this.running && !this.alin.busy && !this.doneSent) this.alinPose("run");
         else if (!this.running && !this.alin.busy && this.alin.texture.key === "alin-run") this.alinPose("idle");
       }
 
-      /** Posisi layar dari jarak dunia. */
-      layout(dt = 0) {
-        const sy = (d) => Y0 - (d - this.camD);
-        this.bg.tilePositionY = -this.camD;
-        this.startLine.y = sy(0);
-        this.finishLine.y = sy(TRACK);
-        this.castle.y = sy(TRACK + 330);
-        for (const c of this.cars.values()) {
-          c.x = c.px;
-          c.y = sy(c.d);
-          if (c.spin > 0) {
-            c.spin = Math.max(0, c.spin - dt * 1.1);
-            c.angle = (1 - c.spin) * 360;
-          } else c.angle = c.steerS * 14;
-          c.car.y = c.boostT > 0 ? Math.sin(performance.now() / 40) * 3 : 0;
-          const m = this.mini.get(c.pid);
-          if (m) m.setPosition(this.miniX, 940 - (clamp(c.d, 0, TRACK) / TRACK) * 720);
+      drawRoad() {
+        const g = this.road;
+        g.clear();
+        const camD = this.camD;
+        const base = Math.max(0, Math.floor((camD - SEG_FROM) / SEG));
+        const first = this.segs[base];
+        if (!first) return;
+        const pct = (camD - (base * SEG + SEG_FROM)) / SEG;
+        let x = 0;
+        let dx = -first.curve * pct;
+        const HW = W / 2;
+        const HH = H / 2;
+        const finishIdx = Math.floor((TRACK - SEG_FROM) / SEG);
+        const startIdx = Math.floor((0 - SEG_FROM) / SEG);
+        let prev = null;
+        // langit di belakang cakrawala sudah digambar; isi rumput dari cakrawala ke bawah dulu (warna kabut)
+        g.fillStyle(mix(0x8fcf6a, SKY_HAZE, 0.55), 1).fillRect(0, HZ, W, H - HZ);
+        // hitung proyeksi dari dekat ke jauh (tikungan bertambah sepanjang jalan)
+        const strips = [];
+        for (let n = 0; n < DRAW; n++) {
+          const seg = this.segs[base + n];
+          if (!seg) break;
+          const z1 = seg.i * SEG + SEG_FROM - camD;
+          const z2 = z1 + SEG;
+          const proj = (z, ox) => {
+            const zz = Math.max(z, NEAR);
+            const s = CAM_DEPTH / zz;
+            return { s, z: zz, x: HW + s * ox * HW, y: HZ + s * CAM_H * HH, w: s * ROAD_HALF * HW };
+          };
+          seg.s1 = prev && n > 0 ? prev : proj(z1, x);
+          seg.s2 = proj(z2, x + dx);
+          seg.frame = this.frameN;
+          x += dx;
+          dx += seg.curve;
+          prev = seg.s2;
+          if (z2 <= NEAR) continue;
+          strips.push(seg);
         }
-        for (const it of this.items) {
-          if (!it.img.active) continue;
-          it.img.y = sy(it.d);
-          if (it.alive) {
-            for (const c of this.cars.values()) {
-              if (c.finished || (it.obs && c.safeT > 0)) continue;
-              if (Math.abs(it.x - c.px) < (it.obs ? 95 : 90) && Math.abs(it.d - c.d) < 70) {
-                this.collect(it, c);
-                break;
+        // jauh ke dekat supaya garis tipis di kejauhan tertutup yang dekat
+        for (let k = strips.length - 1; k >= 0; k--) {
+          const seg = strips[k];
+          const a = seg.s1;
+          const b = seg.s2;
+          if (a.y - b.y < 0.3 && k > 2) continue;
+          const fog = clamp((b.z - 1500) / (DRAW * SEG - 1500), 0, 1) ** 1.3 * 0.75;
+          const band = Math.floor(seg.i / 3) % 2;
+          const grass = mix(band ? 0x9ad777 : 0x8ccd68, SKY_HAZE, fog);
+          g.fillStyle(grass, 1).fillRect(0, b.y, W, a.y - b.y + 1);
+          // tepi pelangi (warna berganti tiap 2 potongan)
+          const rumble = mix(RAINBOW[Math.floor(seg.i / 2) % RAINBOW.length], SKY_HAZE, fog);
+          this.quad(g, a.x, a.y, a.w * 1.14, b.x, b.y, b.w * 1.14, rumble);
+          // jalan
+          const road = mix(band ? 0xffe1ef : 0xffd2e7, SKY_HAZE, fog);
+          this.quad(g, a.x, a.y, a.w, b.x, b.y, b.w, road);
+          // garis lajur putus-putus
+          if (seg.i % 4 < 2) {
+            const lane = mix(0xffffff, SKY_HAZE, fog);
+            for (const l of [-0.5, 0, 0.5]) this.quad(g, a.x + a.w * l, a.y, a.w * 0.025, b.x + b.w * l, b.y, b.w * 0.025, lane);
+          }
+          // garis start & finis kotak-kotak
+          if (seg.i === startIdx || seg.i === finishIdx) {
+            const cols = 12;
+            for (let r = 0; r < 2; r++) {
+              const t1 = r / 2;
+              const t2 = (r + 1) / 2;
+              const y1 = lerp(a.y, b.y, t1);
+              const y2 = lerp(a.y, b.y, t2);
+              const x1 = lerp(a.x, b.x, t1);
+              const x2 = lerp(a.x, b.x, t2);
+              const w1 = lerp(a.w, b.w, t1);
+              const w2 = lerp(a.w, b.w, t2);
+              for (let col = 0; col < cols; col++) {
+                if ((col + r) % 2) continue;
+                const u1 = -1 + (2 * col) / cols;
+                const u2 = -1 + (2 * (col + 1)) / cols;
+                g.fillStyle(0x2b2140, 1);
+                g.fillTriangle(x1 + w1 * u1, y1, x1 + w1 * u2, y1, x2 + w2 * u2, y2);
+                g.fillTriangle(x1 + w1 * u1, y1, x2 + w2 * u2, y2, x2 + w2 * u1, y2);
               }
             }
           }
-          if (it.img.y > H + 150) it.img.destroy();
         }
-        this.items = this.items.filter((it) => it.img.active);
+      }
+
+      /** Trapesium dari dua garis tengah (x, y, setengah lebar). */
+      quad(g, x1, y1, w1, x2, y2, w2, color) {
+        g.fillStyle(color, 1);
+        g.fillTriangle(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2);
+        g.fillTriangle(x1 - w1, y1, x2 + w2, y2, x2 - w2, y2);
       }
     };
   }
@@ -574,7 +820,7 @@
           parent,
           width: W,
           height: H,
-          backgroundColor: "#93d46f",
+          backgroundColor: "#8fd3ff",
           scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
           render: { antialias: true },
           audio: { noAudio: true },
@@ -603,7 +849,7 @@
     },
     debug() {
       if (!scene) return { scene: false, pendingStart };
-      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), x: Math.round(c.px), fin: c.place })) };
+      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, fps: Math.round(scene.game.loop.actualFps), drawMs: Math.round((scene.cpuMs || 0) * 100) / 100, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), lx: Math.round(c.lx * 100) / 100, fin: c.place })) };
     },
     destroy() {
       game?.destroy(true);

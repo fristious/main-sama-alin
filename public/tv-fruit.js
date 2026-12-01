@@ -5,7 +5,11 @@
   const BASE = location.pathname.replace(/[^/]*$/, "");
   const W = 1920;
   const H = 1080;
-  const GROUND = 930; // garis rumput
+  const GROUND = 930; // garis rumput (tempat buah jatuh)
+  // Pseudo-3D: kebun berperspektif dari cakrawala HZ ke depan; baris pohon pada beberapa kedalaman bergeser
+  // berbeda saat "kamera" ikut keranjang (paralaks). Buah membesar saat mendekat dan punya bayangan di tanah.
+  const HZ = 430; // garis cakrawala
+  const CAM_PAN = 70; // geseran kamera maksimum (px pada kedalaman 1)
   const BASKET_Y = 960;
   const BASKET_W = 190;
   const FRUITS = ["🍎", "🍌", "🍊", "🍉", "🍇", "🍓", "🍐", "🍑", "🍏", "🥭"];
@@ -15,8 +19,8 @@
   // Siklus lari 16 frame (assets/alin/run-sheet.png -> alin/run-strip.webp, tools/potong_lari.py)
   const RUN_FW = 223;
   const RUN_FH = 250;
-  const ALIN_FEET = GROUND - 40;
-  const ALIN_H = 190;
+  const ALIN_FEET = 820; // Alin berlari di antara pohon baris tengah
+  const ALIN_H = 165;
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
 
   // Phaser dimuat sekali untuk semua arena (Tangkap Buah, Balap Putri)
@@ -58,6 +62,8 @@
       create() {
         scene = this;
         this.running = false;
+        this.camX = 0;
+        this.makeTextures();
         this.drawWorld();
         this.makeAlin();
         this.baskets = new Map();
@@ -73,37 +79,89 @@
       }
 
       drawWorld() {
-        const g = this.add.graphics();
-        // langit bergradasi
+        const g = this.add.graphics().setDepth(0);
+        // langit bergradasi + matahari
         g.fillGradientStyle(0x7cc8ff, 0x7cc8ff, 0xe4f6ff, 0xe4f6ff, 1);
-        g.fillRect(0, 0, W, GROUND);
-        // matahari
-        g.fillStyle(0xffe27a, 1).fillCircle(1700, 150, 90);
-        g.fillStyle(0xfff3b8, 0.5).fillCircle(1700, 150, 130);
-        // bukit dan rumput
-        g.fillStyle(0xa6dd82, 1).fillEllipse(350, GROUND + 20, 1100, 260);
-        g.fillStyle(0x97d473, 1).fillEllipse(1550, GROUND + 30, 1200, 230);
-        g.fillStyle(0x7cc85f, 1).fillRect(0, GROUND, W, H - GROUND);
-        g.fillStyle(0x6ab650, 1).fillRect(0, GROUND, W, 14);
-        // pohon di kiri-kanan
-        for (const [x, s] of [[110, 1], [1810, 0.9]]) {
-          g.fillStyle(0x8a5a32, 1).fillRect(x - 18 * s, GROUND - 230 * s, 36 * s, 240 * s);
-          g.fillStyle(0x4fa646, 1).fillCircle(x, GROUND - 270 * s, 110 * s);
-          g.fillStyle(0x5cb852, 1).fillCircle(x - 60 * s, GROUND - 220 * s, 80 * s).fillCircle(x + 65 * s, GROUND - 225 * s, 78 * s);
-        }
+        g.fillRect(0, 0, W, HZ + 2);
+        g.fillStyle(0xfff3b8, 0.5).fillCircle(1650, 140, 130);
+        g.fillStyle(0xffe27a, 1).fillCircle(1650, 140, 90);
         // awan berarak pelan
         this.clouds = [0, 1, 2].map((i) => {
-          const c = this.add.graphics();
+          const c = this.add.graphics().setDepth(1);
           c.fillStyle(0xffffff, 0.95).fillEllipse(0, 0, 220, 80).fillEllipse(-70, 10, 140, 70).fillEllipse(70, 12, 150, 66);
-          c.setPosition(300 + i * 600, 160 + (i % 2) * 90);
+          c.setPosition(300 + i * 600, 120 + (i % 2) * 80);
           c.speed = 12 + i * 6;
           return c;
         });
+        // lapisan dari jauh ke dekat: [kedalaman z, gambar]; posisi x = tengah + (x_dunia - kamera)/z
+        this.layers = [];
+        const layer = (z, depth) => {
+          const c = this.add.container(W / 2, 0).setDepth(depth);
+          c.z3 = z;
+          this.layers.push(c);
+          return c;
+        };
+        // bukit jauh di cakrawala
+        const far = layer(8, 2);
+        const fh = this.add.graphics();
+        fh.fillStyle(0xbfe3a4, 1);
+        for (let x = -1500; x <= 1500; x += 420) fh.fillEllipse(x, HZ + 20, 640, 190);
+        far.add(fh);
+        // tanah berperspektif: pita rumput makin tebal ke depan + alur kebun yang menyempit ke titik hilang
+        this.ground = this.add.graphics().setDepth(3);
+        // baris pohon buah (jauh -> dekat)
+        const rows = [[5, 4], [3.2, 5], [2.1, 6]];
+        rows.forEach(([z, d], r) => {
+          const row = layer(z, d * 2);
+          const y = HZ + 520 / z; // alas pohon di tanah pada kedalaman z
+          for (let i = -7; i <= 7; i++) {
+            if (r === 2 && Math.abs(i) < 3) continue; // baris dekat: tengah kosong supaya buah & keranjang jelas
+            const x = (i * 520 + (r % 2) * 260) / z;
+            row.add(this.add.image(x, y, "orchard-tree").setOrigin(0.5, 1).setScale(1.15 / z + 0.05));
+          }
+        });
+        this.drawGround(0);
+      }
+
+      /** Tanah berperspektif digambar ulang saat kamera bergeser (beberapa trapesium saja). */
+      drawGround(camX) {
+        const g = this.ground;
+        g.clear();
+        g.fillStyle(0x8fd06c, 1).fillRect(0, HZ, W, H - HZ);
+        // pita rumput: tepi pita pada kedalaman z -> y = HZ + 520/z
+        for (let z = 12, k = 0; z > 0.45; z /= 1.32, k++) {
+          const y1 = HZ + 520 / z;
+          const y2 = Math.min(H, HZ + 520 / (z / 1.32));
+          if (k % 2) g.fillStyle(0x84c862, 1).fillRect(0, y1, W, y2 - y1);
+        }
+        // alur kebun: garis dari titik hilang ke depan (ikut geseran kamera di depan, tetap di titik hilang)
+        g.lineStyle(10, 0x78bb58, 0.55);
+        for (let i = -6; i <= 6; i++) {
+          const xw = i * 520 - camX * 6;
+          g.lineBetween(W / 2 + xw / 40, HZ + 2, W / 2 + xw / 0.5, HZ + 520 / 0.5);
+        }
+        // kabut tipis di cakrawala
+        g.fillGradientStyle(0xe4f6ff, 0xe4f6ff, 0x8fd06c, 0x8fd06c, 0.9, 0.9, 0, 0).fillRect(0, HZ, W, 60);
+      }
+
+      makeTextures() {
+        if (this.textures.exists("orchard-tree")) return;
+        const g = this.make.graphics({ add: false });
+        g.fillStyle(0x000000, 0.12).fillEllipse(150, 372, 200, 26);
+        g.fillStyle(0x8a5a32, 1).fillRect(134, 220, 32, 152);
+        g.fillStyle(0x4fa646, 1).fillCircle(150, 160, 118);
+        g.fillStyle(0x5cb852, 1).fillCircle(95, 190, 70).fillCircle(210, 185, 72).fillCircle(150, 95, 70);
+        for (const [x, y, c] of [[90, 150, 0xff6b6b], [170, 110, 0xffa94d], [210, 200, 0xff6b6b], [130, 220, 0xffe066], [200, 140, 0xff8fc4], [110, 90, 0xffa94d]]) g.fillStyle(c, 1).fillCircle(x, y, 15);
+        g.generateTexture("orchard-tree", 300, 380);
+        g.clear();
+        g.fillStyle(0x2b2140, 1).fillEllipse(60, 20, 120, 40);
+        g.generateTexture("shadow", 120, 40);
+        g.destroy();
       }
 
       makeAlin() {
         this.anims.create({ key: "alin-lari", frames: this.anims.generateFrameNumbers("alin-run", { start: 0, end: 15 }), frameRate: 18, repeat: -1 });
-        const a = this.add.sprite(W * 0.3, ALIN_FEET, "alin-idle").setOrigin(0.5, 1);
+        const a = this.add.sprite(W * 0.3, ALIN_FEET, "alin-idle").setOrigin(0.5, 1).setDepth(11);
         a.dir = 1;
         a.busy = false; // sedang melompat/bersorak
         this.alin = a;
@@ -161,17 +219,26 @@
       }
 
       makeBasket(p, index, total) {
-        const c = this.add.container(W / 2, BASKET_Y);
+        const c = this.add.container(W / 2, BASKET_Y).setDepth(20);
         const color = Phaser.Display.Color.HexStringToColor(p.color).color;
         const g = this.add.graphics();
-        // badan keranjang (trapesium) + anyaman
-        g.fillStyle(0xb5763a, 1).fillPoints([{ x: -BASKET_W / 2, y: -40 }, { x: BASKET_W / 2, y: -40 }, { x: BASKET_W / 2 - 22, y: 45 }, { x: -BASKET_W / 2 + 22, y: 45 }], true);
-        g.lineStyle(5, 0x8f5a28, 1);
-        for (let i = -3; i <= 3; i++) g.lineBetween(i * 26, -38, i * 22, 43);
-        g.lineBetween(-BASKET_W / 2 + 10, 0, BASKET_W / 2 - 10, 0);
-        // bibir keranjang berwarna pemain
-        g.fillStyle(color, 1).fillRoundedRect(-BASKET_W / 2 - 10, -54, BASKET_W + 20, 26, 13);
-        const avatar = this.add.image(0, -112, `a-${code(p.avatar)}`).setDisplaySize(96, 96);
+        const hw = BASKET_W / 2;
+        // bayangan di tanah
+        g.fillStyle(0x2b2140, 0.18).fillEllipse(0, 52, BASKET_W + 30, 34);
+        // badan keranjang (trapesium) dengan sisi kiri lebih terang, kanan lebih gelap = tampak bulat
+        g.fillStyle(0xb5763a, 1).fillPoints([{ x: -hw, y: -40 }, { x: hw, y: -40 }, { x: hw - 22, y: 45 }, { x: -hw + 22, y: 45 }], true);
+        g.fillStyle(0xcf9150, 1).fillPoints([{ x: -hw, y: -40 }, { x: -hw * 0.35, y: -40 }, { x: -hw * 0.35 + 8, y: 45 }, { x: -hw + 22, y: 45 }], true);
+        g.fillStyle(0x93592a, 1).fillPoints([{ x: hw * 0.55, y: -40 }, { x: hw, y: -40 }, { x: hw - 22, y: 45 }, { x: hw * 0.55 - 6, y: 45 }], true);
+        g.fillStyle(0xa8682f, 1).fillEllipse(0, 45, BASKET_W - 44, 18);
+        g.lineStyle(5, 0x8f5a28, 0.9);
+        for (let i = -3; i <= 3; i++) g.lineBetween(i * 26, -34, i * 22, 50);
+        g.lineBetween(-hw + 10, 2, hw - 10, 2);
+        // mulut keranjang: lubang gelap (tampak dari atas sedikit) + bibir berwarna pemain
+        g.fillStyle(color, 1).fillEllipse(0, -42, BASKET_W + 24, 46);
+        g.fillStyle(0x5e3816, 1).fillEllipse(0, -44, BASKET_W - 6, 28);
+        g.fillStyle(0x7a4a20, 1).fillEllipse(0, -38, BASKET_W - 40, 14);
+        g.fillStyle(0xffffff, 0.35).fillEllipse(-hw * 0.45, -56, 50, 10);
+        const avatar = this.add.image(0, -118, `a-${code(p.avatar)}`).setDisplaySize(96, 96);
         const name = this.add.text(0, 66, p.name, { fontFamily: "'Baloo 2', sans-serif", fontSize: "34px", fontStyle: "800", color: "#ffffff", stroke: "#2b2140", strokeThickness: 8 }).setOrigin(0.5, 0);
         c.add([g, avatar, name]);
         c.avatar = avatar;
@@ -219,6 +286,7 @@
 
       halt() {
         this.running = false;
+        for (const f of this.fruits.getChildren()) f.shadow?.destroy();
         this.fruits.clear(true, true);
         if (this.alin) {
           this.alin.busy = false;
@@ -238,22 +306,27 @@
         if (bs.length && Math.random() < 0.45) x = bs[Math.floor(Math.random() * bs.length)].x + (Math.random() - 0.5) * 420;
         else x = 140 + Math.random() * (W - 280);
         x = Phaser.Math.Clamp(x, 100, W - 100);
-        const f = this.add.image(x, -70, `f-${code(e)}`).setDisplaySize(gold ? 120 : 104, gold ? 120 : 104);
+        const f = this.add.image(x, -70, `f-${code(e)}`).setDisplaySize(gold ? 120 : 104, gold ? 120 : 104).setDepth(25);
+        // ukuran penuh saat sampai keranjang; mulai lebih kecil (datang dari kejauhan)
+        f.full = f.scale;
+        f.setScale(f.full * 0.55);
+        f.shadow = this.add.image(x, GROUND + 50, "shadow").setDepth(15).setAlpha(0).setScale(0.3);
         const t = this.elapsed / 60000;
         f.vy = (250 + 170 * t) * (0.85 + Math.random() * 0.3);
         f.spin = (Math.random() - 0.5) * 2.4;
         f.pts = gold ? 3 : 1;
         f.alive = true;
-        if (gold) this.tweens.add({ targets: f, scale: { from: f.scale * 0.9, to: f.scale * 1.1 }, yoyo: true, repeat: -1, duration: 300 });
+        f.pulse = gold;
         this.fruits.add(f);
       }
 
       catchFruit(f, pid, basket) {
         f.alive = false;
+        f.shadow.destroy();
         opts.onCatch?.(pid, f.pts);
         this.tweens.add({ targets: f, x: basket.x, y: BASKET_Y - 30, scale: 0.2, alpha: 0, duration: 180, onComplete: () => f.destroy() });
         this.tweens.add({ targets: basket, scaleX: 1.08, scaleY: 0.92, yoyo: true, duration: 90 });
-        const txt = this.add.text(basket.x, BASKET_Y - 190, `+${f.pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: f.pts > 1 ? "72px" : "56px", fontStyle: "800", color: f.pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5);
+        const txt = this.add.text(basket.x, BASKET_Y - 210, `+${f.pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: f.pts > 1 ? "72px" : "56px", fontStyle: "800", color: f.pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5).setDepth(30);
         this.tweens.add({ targets: txt, y: txt.y - 90, alpha: 0, duration: 800, ease: "Cubic.easeOut", onComplete: () => txt.destroy() });
         if (f.pts > 1) {
           this.burst(basket.x, BASKET_Y - 60, 0xffc145);
@@ -264,7 +337,7 @@
 
       burst(x, y, color, n = 14) {
         for (let i = 0; i < n; i++) {
-          const d = this.add.circle(x, y, 8 + Math.random() * 6, color, 1);
+          const d = this.add.circle(x, y, 8 + Math.random() * 6, color, 1).setDepth(30);
           const a = Math.random() * Math.PI * 2;
           const r = 80 + Math.random() * 90;
           this.tweens.add({ targets: d, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r - 40, alpha: 0, scale: 0.3, duration: 500 + Math.random() * 300, onComplete: () => d.destroy() });
@@ -282,9 +355,22 @@
           if (c.x > W + 200) c.x = -200;
         }
         // keranjang mengejar posisi dari HP dengan halus
+        let sum = 0;
         for (const [pid, b] of this.baskets) {
-          const tx = this.xFor(targets.get(pid) ?? 0);
+          const t = targets.get(pid) ?? 0;
+          sum += t;
+          const tx = this.xFor(t);
           b.x += (tx - b.x) * Math.min(1, dt * 14);
+          // keranjang sedikit miring ke arah gerak (terasa berat & bulat)
+          b.angle = Phaser.Math.Clamp((tx - b.x) * 0.05, -8, 8);
+        }
+        // kamera ikut rata-rata keranjang pelan-pelan: lapisan dekat bergeser lebih jauh dari yang jauh
+        const camT = this.baskets.size ? (sum / this.baskets.size) * CAM_PAN : 0;
+        const camX = this.camX + (camT - this.camX) * Math.min(1, dt * 1.5);
+        if (Math.abs(camX - this.camX) > 0.05) {
+          this.camX = camX;
+          for (const l of this.layers) l.x = W / 2 - (camX * 3) / l.z3;
+          this.drawGround(camX);
         }
         this.updateAlin(dt);
         if (!this.running) return;
@@ -300,6 +386,11 @@
           if (!f.alive) continue;
           f.y += f.vy * dt;
           f.rotation += f.spin * dt;
+          // makin dekat ke tanah: makin besar, bayangan makin jelas
+          const k = Phaser.Math.Clamp((f.y + 70) / (BASKET_Y + 10), 0, 1);
+          const pulse = f.pulse ? 1 + Math.sin(this.elapsed / 50) * 0.08 : 1;
+          f.setScale(f.full * (0.55 + 0.45 * k) * pulse);
+          f.shadow.setPosition(f.x, GROUND + 50).setAlpha(0.05 + 0.3 * k).setScale(0.35 + 0.75 * k, 0.35 + 0.6 * k);
           // tertangkap: buah melewati bibir keranjang dan berada di atas keranjang
           if (f.y > BASKET_Y - 70 && f.y < BASKET_Y + 10) {
             let best = null;
@@ -315,6 +406,7 @@
           if (f.y > GROUND + 40) {
             // jatuh di rumput: memantul kecil lalu hilang (tidak ada hukuman)
             f.alive = false;
+            f.shadow.destroy();
             this.tweens.add({ targets: f, y: GROUND + 10, alpha: 0, duration: 400, onComplete: () => f.destroy() });
           }
         }
