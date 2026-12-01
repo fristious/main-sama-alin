@@ -162,6 +162,10 @@
       $("lobby-hint").classList.toggle("hidden", !players.length);
     } else if (phase === "intro") {
       show("intro");
+      const quiz = state.gameId === "kuis-pintar";
+      $("intro-title").textContent = quiz ? "Kuis Pintar!" : "Tebak Hewan!";
+      $("intro-sub").textContent = quiz ? "Hitung bendanya atau tebak huruf depannya, lalu tekan jawabannya di HP" : "Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP";
+      setAlin($("intro-alin"), quiz ? "menunjuk" : "kaca-pembesar");
       if (lastPhase !== "intro") countdown();
     } else if (phase === "question" || phase === "reveal") {
       show("play");
@@ -257,11 +261,72 @@
     setTimeout(step, 600);
   }
 
+  // Kuis Pintar: soal hitung (benda + benda = ?) atau huruf depan (gambar + _PEL)
+  function renderQuiz(phase, v) {
+    const q = $("quiz");
+    const subj = $("subject");
+    subj.classList.add("hidden");
+    $("subject-name").classList.add("hidden");
+    q.classList.remove("hidden");
+    const reveal = phase === "reveal";
+    const key = `${v.round}:${phase}`;
+    if (q.dataset.key === key) return;
+    q.dataset.key = key;
+    if (v.kind === "hitung") {
+      $("prompt").textContent = reveal ? "Jumlahnya…" : "Berapa jumlahnya?";
+      const grp = (n) => `<div class="grp" style="--cols:${Math.min(n, 3)}">${Array.from({ length: n }, (_, i) => `<span style="--i:${i}">${emo(v.item)}</span>`).join("")}</div>`;
+      q.innerHTML = `<div class="sum">${grp(v.a)}<div class="op">+</div>${grp(v.b)}</div>
+        <div class="eq"><span>${v.a}</span><span class="op">+</span><span>${v.b}</span><span class="op">=</span><span class="ans${reveal ? " shown" : ""}">${reveal ? escHtml(v.answer) : "?"}</span></div>`;
+      $("subject-name").textContent = "";
+    } else {
+      $("prompt").textContent = reveal ? "Huruf depannya…" : "Huruf apa di depan?";
+      q.innerHTML = `<div class="pic">${emo(v.emoji)}</div>
+        <div class="word"><span class="blank${reveal ? " shown" : ""}">${reveal ? escHtml(v.answer) : "?"}</span>${[...v.rest].map((c) => `<span>${escHtml(c)}</span>`).join("")}</div>`;
+      $("subject-name").textContent = "";
+    }
+    if (reveal) {
+      say(v.kind === "hitung" ? `${v.a} tambah ${v.b} sama dengan ${v.answer}` : `${v.answer}. ${v.word}`);
+    }
+  }
+
+  // Ucapkan jawaban bila browser punya suara Bahasa Indonesia (banyak TV tidak punya: diam saja)
+  function say(text) {
+    try {
+      const voices = speechSynthesis.getVoices();
+      const id = voices.find((x) => /^id(-|_|$)/i.test(x.lang));
+      if (!id) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = id;
+      u.lang = id.lang;
+      u.rate = 0.85;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
   function renderPlay(phase, players, v) {
     $("round").textContent = `Ronde ${v.round} / ${v.rounds}`;
+    const isQuiz = state.gameId === "kuis-pintar";
+    if (!isQuiz) {
+      $("quiz").classList.add("hidden");
+      $("subject").classList.remove("hidden");
+      $("subject-name").classList.remove("hidden");
+    }
     const subj = $("subject");
     const isNewQuestion = phase === "question" && (lastRound !== v.round || lastPhase !== "question");
-    if (phase === "question") {
+    if (isQuiz) {
+      renderQuiz(phase, v);
+      if (phase === "question") {
+        setAlin($("play-alin"), "bingung");
+        $("play-bubble").textContent = v.kind === "hitung" ? "Ayo kita hitung!" : "Huruf apa ya?";
+        if (isNewQuestion) startTimer(v.askMs);
+      } else {
+        const anyRight = Object.values(v.results || {}).some(Boolean);
+        setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
+        $("play-bubble").textContent = anyRight ? "Pintar!" : "Ups! Coba lagi ya";
+        stopTimer();
+      }
+    } else if (phase === "question") {
       $("prompt").textContent = v.kind === "dengar" ? "Suara siapa ini?" : "Hewan apa ini?";
       setEmo(subj, v.kind === "dengar" ? "🔊" : v.emoji);
       subj.className = `subject emoji ${v.kind === "dengar" ? "listen" : ""}`;
@@ -361,6 +426,9 @@
   show("lobby");
   connect();
   setTimeout(checkSound, 1500);
+  try {
+    speechSynthesis.getVoices(); // daftar suara dimuat bertahap di sebagian browser
+  } catch {}
   alinPreload(["jump-3", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
   // Unduh Phaser di latar setelah lobi tampil (untuk Tangkap Buah)
   setTimeout(() => window.FruitGame && FruitGame.preload(), 3000);

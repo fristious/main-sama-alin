@@ -61,7 +61,7 @@ class TebakHewan {
   init() {
     this.room.phase = "intro";
     this.room.broadcast();
-    this.later(TebakHewan.INTRO_MS, () => this.next());
+    this.later(this.constructor.INTRO_MS, () => this.next());
   }
 
   later(ms, fn) {
@@ -85,7 +85,7 @@ class TebakHewan {
     this.room.phase = "question";
     this.room.broadcast();
     this.room.tvEvent({ t: "play", sound: this.round.kind === "dengar" || Math.random() < 0.5 ? this.round.sound : null, kind: this.round.kind });
-    this.deadline = setTimeout(() => this.reveal(), TebakHewan.ASK_MS);
+    this.deadline = setTimeout(() => this.reveal(), this.constructor.ASK_MS);
     this.timers.push(this.deadline);
   }
 
@@ -116,7 +116,7 @@ class TebakHewan {
     this.room.phase = "reveal";
     this.room.broadcast();
     this.room.tvEvent({ t: "reveal", sound: this.round.sound, correct: correct.length });
-    this.later(TebakHewan.REVEAL_MS, () => this.next());
+    this.later(this.constructor.REVEAL_MS, () => this.next());
   }
 
   finish() {
@@ -127,11 +127,11 @@ class TebakHewan {
 
   tvView() {
     const r = this.round;
-    const base = { game: TebakHewan.info, round: this.i + 1, rounds: this.rounds.length };
+    const base = { game: this.constructor.info, round: this.i + 1, rounds: this.rounds.length };
     if (this.room.phase === "intro") return base;
     if (this.room.phase === "end") return base;
     const answered = [...this.answers.keys()];
-    const view = { ...base, kind: r.kind, emoji: r.target.emoji, name: r.target.name, sound: r.sound, askMs: TebakHewan.ASK_MS, answered };
+    const view = { ...base, kind: r.kind, emoji: r.target.emoji, name: r.target.name, sound: r.sound, askMs: this.constructor.ASK_MS, answered };
     if (this.room.phase === "reveal") {
       view.results = Object.fromEntries([...this.answers.entries()].map(([pid, a]) => [pid, a.ok]));
       view.fastest = this.fastest;
@@ -142,7 +142,7 @@ class TebakHewan {
   padView(p) {
     const r = this.round;
     if (this.room.phase === "question") {
-      return { kind: r.kind, choices: r.choices.map((c) => ({ id: c.id, emoji: c.emoji })), answered: this.answers.get(p.pid)?.choice ?? null, askMs: TebakHewan.ASK_MS };
+      return { kind: r.kind, choices: r.choices.map((c) => ({ id: c.id, emoji: c.emoji })), answered: this.answers.get(p.pid)?.choice ?? null, askMs: this.constructor.ASK_MS };
     }
     if (this.room.phase === "reveal") {
       const a = this.answers.get(p.pid);
@@ -267,3 +267,91 @@ class TangkapBuah {
 }
 
 GAMES[TangkapBuah.info.id] = TangkapBuah;
+
+// ---------------------------------------------------------------------------------------------
+// Kuis Pintar: penjumlahan sederhana (hasil maksimal 10, digambar sebagai benda yang bisa dihitung) dan
+// tebak huruf awal sebuah gambar (mis. 🍎 _PEL -> A). Pilihan jawaban (angka/huruf) di HP. Alur sama dengan Tebak Hewan.
+const COUNTABLES = ["🍎", "⭐", "🍓", "🐥", "🎈", "🍌", "🐟", "🌸", "🍪", "🚗"];
+const WORDS = [
+  ["Apel", "🍎"], ["Anggur", "🍇"], ["Ayam", "🐔"], ["Bola", "⚽"], ["Bebek", "🦆"], ["Bunga", "🌸"], ["Bulan", "🌙"],
+  ["Bintang", "⭐"], ["Domba", "🐑"], ["Gajah", "🐘"], ["Ikan", "🐟"], ["Jeruk", "🍊"], ["Jam", "⏰"], ["Kucing", "🐱"],
+  ["Kuda", "🐴"], ["Kue", "🍰"], ["Kunci", "🔑"], ["Kapal", "🚢"], ["Lebah", "🐝"], ["Mobil", "🚗"], ["Matahari", "☀️"],
+  ["Nanas", "🍍"], ["Pisang", "🍌"], ["Payung", "☂️"], ["Rumah", "🏠"], ["Roti", "🍞"], ["Sapi", "🐮"], ["Susu", "🥛"],
+  ["Semangka", "🍉"], ["Topi", "🧢"], ["Telur", "🥚"], ["Tomat", "🍅"], ["Ular", "🐍"], ["Wortel", "🥕"],
+];
+const LETTERS = [..."ABDGIJKLMNPRSTUW"];
+
+class KuisPintar extends TebakHewan {
+  static info = { id: "kuis-pintar", title: "Kuis Pintar", emoji: "🧮", desc: "Berhitung dan tebak huruf, jawab di HP!" };
+  static ROUNDS = 8;
+  static ASK_MS = 15000; // anak kecil butuh waktu menghitung
+  static REVEAL_MS = 5000;
+  static INTRO_MS = 4000;
+
+  constructor(room) {
+    super(room);
+    // 4 soal hitung + 4 soal huruf, diacak; tidak ada soal/kata yang terulang
+    const kinds = shuffle([..."HHHHAAAA"]);
+    const usedSums = new Set();
+    const words = shuffle(WORDS);
+    this.rounds = kinds.map((k) => (k === "H" ? this.makeSum(usedSums) : this.makeLetter(words.pop())));
+  }
+
+  makeSum(used) {
+    let a, b;
+    do {
+      a = 1 + Math.floor(Math.random() * 6);
+      b = 1 + Math.floor(Math.random() * 5);
+    } while (a + b > 10 || used.has(`${a}+${b}`));
+    used.add(`${a}+${b}`);
+    const ans = a + b;
+    const opts = new Set([ans]);
+    // pengecoh dekat jawaban (selisih 1-3), tetap 1..10
+    while (opts.size < 4) {
+      const d = ans + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3));
+      if (d >= 1 && d <= 10) opts.add(d);
+    }
+    const target = { id: String(ans), label: String(ans) };
+    const choices = shuffle([...opts]).map((n) => (n === ans ? target : { id: String(n), label: String(n) }));
+    return { kind: "hitung", a, b, item: pick(COUNTABLES), target, choices, sound: null };
+  }
+
+  makeLetter([word, emoji]) {
+    const L = word[0].toUpperCase();
+    const others = shuffle(LETTERS.filter((x) => x !== L)).slice(0, 3);
+    const target = { id: L, label: L };
+    const choices = shuffle([target, ...others.map((x) => ({ id: x, label: x }))]);
+    return { kind: "huruf", word, emoji, target, choices, sound: null };
+  }
+
+  tvView() {
+    const r = this.round;
+    const base = { game: KuisPintar.info, round: this.i + 1, rounds: this.rounds.length };
+    if (this.room.phase === "intro" || this.room.phase === "end" || !r) return base;
+    const view = { ...base, kind: r.kind, askMs: KuisPintar.ASK_MS, answered: [...this.answers.keys()] };
+    if (r.kind === "hitung") Object.assign(view, { a: r.a, b: r.b, item: r.item });
+    else Object.assign(view, { emoji: r.emoji, rest: r.word.slice(1).toUpperCase() });
+    if (this.room.phase === "reveal") {
+      view.answer = r.target.label;
+      if (r.kind === "huruf") view.word = r.word;
+      view.results = Object.fromEntries([...this.answers.entries()].map(([pid, a]) => [pid, a.ok]));
+      view.fastest = this.fastest;
+    }
+    return view;
+  }
+
+  padView(p) {
+    const r = this.round;
+    if (this.room.phase === "question") {
+      return { kind: r.kind, choices: r.choices.map((c) => ({ id: c.id, label: c.label })), answered: this.answers.get(p.pid)?.choice ?? null, askMs: KuisPintar.ASK_MS };
+    }
+    if (this.room.phase === "reveal") {
+      const a = this.answers.get(p.pid);
+      const name = r.kind === "hitung" ? `${r.a} + ${r.b} = ${r.target.label}` : `${r.target.label} untuk ${r.word}`;
+      return { kind: r.kind, target: { id: r.target.id, label: r.target.label, emoji: r.kind === "huruf" ? r.emoji : null, name }, mine: a?.choice ?? null, ok: a?.ok ?? false };
+    }
+    return null;
+  }
+}
+
+GAMES[KuisPintar.info.id] = KuisPintar;

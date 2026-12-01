@@ -300,7 +300,12 @@
   }
 
   function renderQuestion(v) {
-    $("q-prompt").innerHTML = v.kind === "dengar" ? `${emo("🔊")} Dengar suaranya, tekan hewannya!` : `${emo("👀")} Tekan hewan yang sama!`;
+    const prompts = {
+      dengar: `${emo("🔊")} Dengar suaranya, tekan hewannya!`,
+      hitung: `${emo("🧮")} Hitung di TV, berapa jumlahnya?`,
+      huruf: `${emo("🔤")} Huruf depannya apa?`,
+    };
+    $("q-prompt").innerHTML = prompts[v.kind] ?? `${emo("👀")} Tekan hewan yang sama!`;
     const key = `${state.phase}:${v.choices.map((c) => c.id).join()}`;
     const box = $("choices");
     if (key !== lastKey) {
@@ -309,9 +314,14 @@
         ...v.choices.map((c) => {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = "emoji";
+          b.className = c.label ? `label ${v.kind}` : "emoji";
           b.dataset.id = c.id;
-          b.innerHTML = emo(c.emoji);
+          if (c.label) {
+            // angka diberi titik kecil sebanyak angkanya supaya anak bisa menghitung
+            const n = Number(c.label);
+            const dots = v.kind === "hitung" && n > 0 ? `<span class="dots">${"●".repeat(n)}</span>` : "";
+            b.innerHTML = `<span class="lbl">${escHtml(c.label)}</span>${dots}`;
+          } else b.innerHTML = emo(c.emoji);
           b.onclick = () => {
             if (box.classList.contains("locked")) return;
             buzz(25);
@@ -340,13 +350,14 @@
       setEmo(icon, "⭐");
       icon.className = "r-icon emoji hidden";
       $("r-text").textContent = "Pintar! Benar!";
-      setEmo($("r-answer"), v.target.emoji, v.target.name);
+      if (v.target.emoji) setEmo($("r-answer"), v.target.emoji, v.target.name);
+      else $("r-answer").textContent = v.target.name;
       if (renderReveal.last !== state.view) buzz([40, 60, 40]);
     } else {
       setEmo(icon, v.mine ? "🙈" : "⏰");
       icon.className = "r-icon emoji bad hidden";
       $("r-text").textContent = v.mine ? "Hampir!" : "Waktunya habis";
-      $("r-answer").innerHTML = `Jawabannya ${emo(v.target.emoji)} ${escHtml(v.target.name)}`;
+      $("r-answer").innerHTML = `Jawabannya ${v.target.emoji ? emo(v.target.emoji) : ""} ${escHtml(v.target.name)}`;
     }
     renderReveal.last = state.view;
     show("s-reveal");

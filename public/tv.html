@@ -27,7 +27,7 @@
       <div class="lobby-right">
         <h2 id="lobby-title">Siapa yang ikut main?</h2>
         <div id="lobby-players" class="players-grid"></div>
-        <p id="lobby-hint" class="hint">Pilih game di HP: <b>Tebak Hewan</b> <span class="emoji">🐾</span> atau <b>Tangkap Buah</b> <span class="emoji">🍎</span></p>
+        <p id="lobby-hint" class="hint">Pilih game di HP: <b>Tebak Hewan</b> <span class="emoji">🐾</span>, <b>Tangkap Buah</b> <span class="emoji">🍎</span>, atau <b>Kuis Pintar</b> <span class="emoji">🧮</span></p>
       </div>
       <div class="lobby-alin" aria-hidden="true">
         <div id="lobby-bubble" class="bubble">Halo! Ayo main sama Alin!</div>
@@ -38,8 +38,8 @@
     <!-- Pembuka -->
     <section id="intro" class="screen center">
       <img id="intro-alin" class="alin intro-alin" src="alin/kaca-pembesar.webp" alt="" data-pose="kaca-pembesar" draggable="false">
-      <h1 class="big-title">Tebak Hewan!</h1>
-      <p class="sub">Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP</p>
+      <h1 id="intro-title" class="big-title">Tebak Hewan!</h1>
+      <p id="intro-sub" class="sub">Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP</p>
       <div id="countdown" class="countdown"></div>
     </section>
 
@@ -52,6 +52,7 @@
       <div class="stage">
         <div id="prompt" class="prompt"></div>
         <div id="subject" class="subject emoji"></div>
+        <div id="quiz" class="quiz hidden"></div>
         <div id="subject-name" class="subject-name"></div>
       </div>
       <div class="play-alin" aria-hidden="true">

@@ -247,7 +247,7 @@ html {
 }
 
 .subject {
-  font-size: 30vh;
+  font-size: 24vh;
   animation: bounce 1.4s ease-in-out infinite;
 }
 
@@ -522,4 +522,76 @@ html {
 }
 .end-alin.right {
   right: 3vw;
+}
+
+/* ---------- Kuis Pintar ---------- */
+.quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2vh;
+}
+.quiz .sum {
+  display: flex;
+  align-items: center;
+  gap: 2.5vw;
+}
+.quiz .grp {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), 8vh);
+  gap: 1.2vh;
+  padding: 2vh;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+.quiz .grp span {
+  font-size: 8vh;
+  line-height: 1;
+  animation: pop-in 0.4s backwards;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+.quiz .op {
+  font-size: 9vh;
+  font-weight: 800;
+  color: var(--pop-ink);
+}
+.quiz .eq {
+  display: flex;
+  align-items: center;
+  gap: 1.6vw;
+  font-size: 8vh;
+  font-weight: 800;
+  line-height: 1;
+}
+.quiz .ans,
+.quiz .blank {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3em;
+  padding: 0.08em 0.2em;
+  border-radius: 0.25em;
+  background: #fff;
+  border: 0.06em dashed var(--muted);
+  color: var(--muted);
+}
+.quiz .ans.shown,
+.quiz .blank.shown {
+  border: 0.06em solid #2b8a4b;
+  color: #fff;
+  background: #2b8a4b;
+  animation: pop-in 0.5s;
+}
+.quiz .pic {
+  font-size: 18vh;
+  line-height: 1;
+  animation: bounce 2.4s ease-in-out infinite;
+}
+.quiz .word {
+  display: flex;
+  gap: 0.6vw;
+  font-size: 11vh;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
 }

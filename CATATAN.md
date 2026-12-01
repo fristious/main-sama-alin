@@ -19,6 +19,7 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 | Kerangka (ruang, pemain, QR, sambung ulang, logo, tema ceria) | Selesai, berjalan |
 | Game 1: **Tebak Hewan** | Selesai, diuji di browser uji |
 | Game 2: **Tangkap Buah** (miring HP / geser jari) | Selesai, diuji di browser uji |
+| Game 3: **Kuis Pintar** (hitung ≤10 + huruf depan) | Selesai, diuji di browser uji |
 | Uji di HP sungguhan (ROG Phone 3, iPhone 15 Pro) | **Belum** |
 | Uji di TV sungguhan (Mi TV Stick, STB IndiHome, Hisense) | **Belum** |
 
@@ -49,7 +50,13 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
    - kecepatan jatuh: `250+170t`;
    - jarak muncul buah: `(1150-500t)/crowd`;
    - peluang bintang emas: 7%.
-4. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
+4. Kuis Pintar (`game/games.js` kelas `KuisPintar`, turunan TebakHewan):
+   - 8 ronde: 4 soal hitung (a+b ≤ 10, benda emoji yang bisa dihitung, pengecoh selisih 1-3) + 4 soal huruf depan
+     (daftar `WORDS`: kata Indonesia + emoji, mis. 🍎 _PEL → A); waktu 15 dtk/soal.
+   - HP: tombol angka (dengan titik sebanyak angkanya) atau huruf besar. TV mengucapkan jawaban bila browser punya suara
+     Bahasa Indonesia (speechSynthesis; kalau tidak ada, diam).
+   - Tambah kata: isi `WORDS` lalu unduh emojinya ke `public/emoji/<kode>.svg` (Twemoji: cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/).
+5. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
 
 ## Struktur
 

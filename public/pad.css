@@ -349,3 +349,33 @@ body {
 .e-alin {
   height: 22vh;
 }
+
+/* ---------- Kuis Pintar: pilihan angka/huruf ---------- */
+.game-picks {
+  grid-template-columns: repeat(3, 1fr);
+}
+.game-pick {
+  font-size: 1.02rem;
+}
+.choices button.label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 800;
+}
+.choices button.label .lbl {
+  font-size: min(26vw, 9rem);
+  line-height: 1;
+}
+.choices button.label .dots {
+  max-width: 5.6em;
+  font-size: min(5vw, 1.4rem);
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  word-break: break-all;
+}
