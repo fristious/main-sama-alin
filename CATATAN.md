@@ -159,6 +159,9 @@ curl -s localhost:3090/health
 - **Objek pakai ulang di arena** (tv-fruit.js, tv-race.js): percikan = `Image` tekstur putih "dot" + `setTint` (bukan
   `add.circle`), tulisan "+1"/"+3" = `Text` yang dibuat sekali lalu dipakai ulang; lewat `take(key, make)` /
   `release(o)` (disembunyikan, bukan dihancurkan). `debug().objs` = jumlah objek di layar (harus stabil saat main).
+- **Graphics hanya untuk yang berubah tiap frame** (tanah Tangkap Buah, jalan Balap Putri). Gambar statis → tekstur sekali
+  (`generateTexture` / `skyTexture`) lalu `Image`. `generateTexture` memakai Canvas: `fillGradientStyle` HILANG →
+  gradasi lewat `skyTexture()` (Canvas 2D `createLinearGradient`).
 
 ## Uji
 

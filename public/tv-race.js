@@ -63,6 +63,30 @@
     return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
   };
 
+  /**
+   * Tekstur langit bergradasi + matahari, digambar sekali dengan Canvas 2D. (Graphics.generateTexture tidak bisa
+   * menggambar fillGradientStyle: gradasinya hilang.) Warna "#rrggbb"; sun = [x, y, jari-jari halo, jari-jari matahari].
+   */
+  function skyTexture(scene, key, w, h, top, bottom, [sx, sy, halo, sun], haloAlpha) {
+    if (scene.textures.exists(key)) return;
+    const tex = scene.textures.createCanvas(key, w, h);
+    const ctx = tex.getContext();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, bottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = `rgba(255, 243, 184, ${haloAlpha})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, halo, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffe27a";
+    ctx.beginPath();
+    ctx.arc(sx, sy, sun, 0, Math.PI * 2);
+    ctx.fill();
+    tex.refresh();
+  }
+
   function loadPhaser() {
     if (window.Phaser) return Promise.resolve();
     if (!window.__phaserLoading) {
@@ -180,11 +204,7 @@
           g.generateTexture(key, w, h);
           g.clear();
         };
-        tex("sky", W, HZ + 4, () => {
-          g.fillGradientStyle(0x8fd3ff, 0x8fd3ff, 0xffe3f3, 0xffe3f3, 1).fillRect(0, 0, W, HZ + 4);
-          g.fillStyle(0xfff3b8, 0.45).fillCircle(1500, 120, 120);
-          g.fillStyle(0xffe27a, 1).fillCircle(1500, 120, 78);
-        });
+        skyTexture(this, "sky", W, HZ + 4, "#8fd3ff", "#ffe3f3", [1500, 120, 120, 78], 0.45);
         tex("cloud", 300, 120, () => {
           g.fillStyle(0xffffff, 0.95).fillEllipse(150, 70, 240, 80).fillEllipse(90, 62, 140, 80).fillEllipse(205, 58, 150, 86);
         });

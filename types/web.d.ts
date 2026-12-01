@@ -63,6 +63,8 @@ declare global {
       shadow?: Image;
       // pemandangan (Balap Putri)
       bx?: number;
+      /** kecepatan geser awan (Tangkap Buah) */
+      speed?: number;
     }
     interface Container {
       // keranjang (Tangkap Buah)
@@ -77,8 +79,6 @@ declare global {
       medal?: Image;
     }
     interface Graphics {
-      /** kecepatan geser awan */
-      speed?: number;
       // Phaser hanya membaca .x/.y tiap titik; berkas tipe meminta Vector2 penuh
       fillPoints(points: { x: number; y: number }[], closeShape?: boolean, closePath?: boolean, endIndex?: number): this;
     }

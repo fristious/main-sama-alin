@@ -25,6 +25,30 @@
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
 
   // Phaser dimuat sekali untuk semua arena (Tangkap Buah, Balap Putri)
+  /**
+   * Tekstur langit bergradasi + matahari, digambar sekali dengan Canvas 2D. (Graphics.generateTexture tidak bisa
+   * menggambar fillGradientStyle: gradasinya hilang.) Warna "#rrggbb"; sun = [x, y, jari-jari halo, jari-jari matahari].
+   */
+  function skyTexture(scene, key, w, h, top, bottom, [sx, sy, halo, sun], haloAlpha) {
+    if (scene.textures.exists(key)) return;
+    const tex = scene.textures.createCanvas(key, w, h);
+    const ctx = tex.getContext();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, bottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = `rgba(255, 243, 184, ${haloAlpha})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, halo, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffe27a";
+    ctx.beginPath();
+    ctx.arc(sx, sy, sun, 0, Math.PI * 2);
+    ctx.fill();
+    tex.refresh();
+  }
+
   function loadPhaser() {
     if (window.Phaser) return Promise.resolve();
     if (!window.__phaserLoading) {
@@ -82,17 +106,11 @@
       }
 
       drawWorld() {
-        const g = this.add.graphics().setDepth(0);
-        // langit bergradasi + matahari
-        g.fillGradientStyle(0x7cc8ff, 0x7cc8ff, 0xe4f6ff, 0xe4f6ff, 1);
-        g.fillRect(0, 0, W, HZ + 2);
-        g.fillStyle(0xfff3b8, 0.5).fillCircle(1650, 140, 130);
-        g.fillStyle(0xffe27a, 1).fillCircle(1650, 140, 90);
+        // langit bergradasi + matahari (satu gambar statis)
+        this.add.image(0, 0, "fruit-sky").setOrigin(0, 0).setDepth(0);
         // awan berarak pelan
         this.clouds = [0, 1, 2].map((i) => {
-          const c = this.add.graphics().setDepth(1);
-          c.fillStyle(0xffffff, 0.95).fillEllipse(0, 0, 220, 80).fillEllipse(-70, 10, 140, 70).fillEllipse(70, 12, 150, 66);
-          c.setPosition(300 + i * 600, 120 + (i % 2) * 80);
+          const c = this.add.image(300 + i * 600, 120 + (i % 2) * 80, "fruit-cloud").setDepth(1);
           c.speed = 12 + i * 6;
           return c;
         });
@@ -154,6 +172,14 @@
           d.fillStyle(0xffffff, 1).fillCircle(DOT_PX / 2, DOT_PX / 2, DOT_PX / 2 - 1);
           d.generateTexture("dot", DOT_PX, DOT_PX);
           d.destroy();
+        }
+        skyTexture(this, "fruit-sky", W, HZ + 2, "#7cc8ff", "#e4f6ff", [1650, 140, 130, 90], 0.5);
+        if (!this.textures.exists("fruit-cloud")) {
+          // 3 elips; titik (150, 50) tekstur = pusat awan (origin 0.5)
+          const c = this.make.graphics({}, false);
+          c.fillStyle(0xffffff, 0.95).fillEllipse(150, 50, 220, 80).fillEllipse(80, 60, 140, 70).fillEllipse(220, 62, 150, 66);
+          c.generateTexture("fruit-cloud", 300, 100);
+          c.destroy();
         }
         if (this.textures.exists("orchard-tree")) return;
         const g = this.make.graphics({}, false);
