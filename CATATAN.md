@@ -115,7 +115,7 @@ public/tv-race.js    Arena Phaser Balap Putri (RaceGame: API sama + magic(pid));
 public/pad.*         Layar HP (kode, gabung, lobi pilih game, soal, siap/main buah, akhir)
 public/emoji.js      Emoji sebagai gambar Twemoji (public/emoji/*.svg) agar tampil di TV tanpa font emoji
 public/sounds/       Suara hewan (dari rekaman Rumah 3D myhome)
-public/vendor/       phaser.min.js 3.80.1
+public/vendor/       phaser-4.2.1.min.js (Phaser 4, sejak 2026-12-01; nama berversi agar cache 30 hari tidak memakai versi lama)
 assets/              Logo asli (logo-transparan.png) -> public/logo.webp & logo.png
 ```
 
@@ -156,6 +156,7 @@ curl -s localhost:3090/health
 - Browser uji: Playwright dari cache npx.
   - `NODE_PATH=/home/fristious/.npm/_npx/e41f203b7505f1fb/node_modules`;
   - chromium dengan `--use-gl=swiftshader`.
+- Phaser 4 di Chromium headless (swiftshader): sebagian gambar tampak terpotong (batch multi-tekstur); di TV sungguhan utuh. Untuk tangkapan layar uji yang benar pakai `render.maxTextures: 1` sementara.
 - Browser headless menjalankan Phaser sekitar 2 fps dan memperlambat tab latar. Bawa tab TV ke depan; loop game memakai waktu nyata.
 - Jangan pakai `pkill -f` dari shell yang sama: perintahnya ikut mematikan shell itu sendiri.
 

@@ -1,6 +1,6 @@
 // Tangkap Buah di TV: arena Phaser 1920x1080 (diskalakan ke layar). Buah jatuh, keranjang tiap pemain digerakkan
 // oleh kemiringan HP (pesan "input" dari server, -1..1). Tangkapan dilaporkan ke server lewat opts.onCatch.
-// Phaser dimuat hanya saat game ini dipilih (vendor/phaser.min.js, ±1 MB).
+// Phaser dimuat hanya saat game ini dipilih (vendor/phaser-4.2.1.min.js, ±1,4 MB).
 (() => {
   const BASE = location.pathname.replace(/[^/]*$/, "");
   const W = 1920;
@@ -29,7 +29,7 @@
     if (!window.__phaserLoading) {
       window.__phaserLoading = new Promise((ok, fail) => {
         const s = document.createElement("script");
-        s.src = `${BASE}vendor/phaser.min.js`;
+        s.src = `${BASE}vendor/phaser-4.2.1.min.js`;
         s.onload = ok;
         s.onerror = fail;
         document.head.append(s);

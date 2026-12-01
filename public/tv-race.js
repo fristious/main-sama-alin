@@ -66,7 +66,7 @@
     if (!window.__phaserLoading) {
       window.__phaserLoading = new Promise((ok, fail) => {
         const s = document.createElement("script");
-        s.src = `${BASE}vendor/phaser.min.js`;
+        s.src = `${BASE}vendor/phaser-4.2.1.min.js`;
         s.onload = ok;
         s.onerror = fail;
         document.head.append(s);
