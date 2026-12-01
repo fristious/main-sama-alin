@@ -129,6 +129,12 @@ assets/              Logo asli (logo-transparan.png) -> public/logo.webp & logo.
 
 ## Menjalankan dan deploy
 
+- **Versi uji** (2026-12-01): `https://main.fristious.my.id:8443/tv` (hanya Wi-Fi rumah / Tailscale). Container
+  `main-sama-alin-uji` (`docker-compose.uji.yml`, port 3091) membaca langsung folder proyek: ubah berkas di `public/` →
+  cukup muat ulang halaman; ubah `server.js`/`game/` → server dimulai ulang otomatis (`node --watch`, ruang ikut hilang).
+  QR di versi uji menunjuk ke alamat uji. Alur: ubah → coba di laptop/TV lewat alamat uji → baru deploy versi utama.
+  Bila `package.json` berubah: build ulang image utama dulu (versi uji memakai `node_modules` dari image `main-sama-alin`).
+
 ```bash
 cd ~/main-sama-alin
 docker compose up -d --build        # container main-sama-alin, port 3090, PUBLIC_URL=https://fristious.my.id/main
