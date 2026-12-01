@@ -612,3 +612,11 @@ html {
 .end-bubble:empty {
   display: none;
 }
+/* Balon di dalam kartu: tanpa bayangan (tidak bertumpuk seperti kartu di dalam kartu) */
+.fruit-card .bubble {
+  box-shadow: none;
+  background: var(--bg2);
+}
+.fruit-card .bubble::after {
+  border-top-color: var(--bg2);
+}
