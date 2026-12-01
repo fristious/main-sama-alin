@@ -89,7 +89,7 @@ curl -s localhost:3090/health
 - **Internet:** edge proxy `~/edge-proxy/Caddyfile`:
   - `handle_path /main/*` → `127.0.0.1:3090`;
   - `/alin*` dialihkan ke `/main`.
-- **Git:** repo lokal tanpa remote (identitas `fristious@localhost`).
+- **Git:** publik di https://github.com/fristious/main-sama-alin (cabang master; identitas commit `fristious@localhost`).
 - **Semua alamat di halaman relatif** (`BASE` = folder dari `location.pathname`), supaya jalan di `/main/` maupun di LAN.
 
 ## Uji
