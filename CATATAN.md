@@ -20,6 +20,7 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 | Game 1: **Tebak Hewan** | Selesai, diuji di browser uji |
 | Game 2: **Tangkap Buah** (miring HP / geser jari) | Selesai, diuji di browser uji |
 | Game 3: **Kuis Pintar** (hitung ≤10 + huruf depan) | Selesai, diuji di browser uji |
+| Game 4: **Balap Putri** (HP mendatar = setir, tombol sihir) | Selesai, diuji di browser uji (geser jari); sensor setir belum diuji di HP |
 | Uji di HP sungguhan (ROG Phone 3, iPhone 15 Pro) | **Belum** |
 | Uji di TV sungguhan (Mi TV Stick, STB IndiHome, Hisense) | **Belum** |
 
@@ -71,7 +72,21 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
    - HP: tombol angka (dengan titik sebanyak angkanya) atau huruf besar. TV mengucapkan jawaban bila browser punya suara
      Bahasa Indonesia (speechSynthesis; kalau tidak ada, diam).
    - Tambah kata: isi `WORDS` lalu unduh emojinya ke `public/emoji/<kode>.svg` (Twemoji: cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/).
-5. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
+5. Balap Putri (`game/games.js` kelas `BalapPutri`, turunan TangkapBuah; arena `public/tv-race.js`):
+   - Kereta melaju sendiri (540 px/dtk, jalan 34.000 px ≈ 63 dtk); setir = kecepatan belok (`STEER_SPEED 950`), zona mati 0,08.
+   - Ramah anak: tanpa tabrakan antar kereta; lumpur/semak hanya melambat 1,1 dtk + berputar; yang tertinggal dipercepat
+     (maks +50%) dan tidak pernah lebih dari `MAX_GAP 720` px di belakang; semua sampai istana.
+   - Bintang/hati +1, mahkota +3 + melesat; bonus sampai: juara 1 +3, juara 2 +2, lainnya +1.
+   - Tombol sihir (jeda 15 dtk, server yang menjaga): melesat 3 dtk + 3 bintang di depan tiap kereta.
+   - Selesai saat semua sampai (TV kirim `race-done`), batas aman 100 dtk. Loop memakai langkah kecil 40 ms (aman untuk TV lambat).
+   - HP: kemiringan dibaca sebagai gravitasi searah sisi kanan LAYAR (`screen.orientation.angle`), jadi benar untuk HP tegak
+     maupun mendatar ke sisi mana pun (rumus sama dipakai Tangkap Buah). Android: layar penuh + kunci mendatar saat Siap.
+     Penuh = miring ±30° (`RANGE.race 4.9`). Tekan lama "Tengahkan" membalik arah.
+   - **Ganti gambar dengan sprite:** isi `SPRITES` di atas `public/tv-race.js` (`kereta`, `putri`, `istana`, `latar`; path relatif
+     ke `public/`, mis. `race/kereta.webp`). Kereta diberi warna pemain lewat tint, jadi gambar dasarnya sebaiknya terang.
+   - Musik: `public/sounds/sfx/balap-musik.m4a` (ElevenLabs music_v2, 60 dtk, diulang, -18 LUFS). Balon "Ayo balapan ke istana!"
+     belum punya rekaman suara Alin (hanya tulisan); tambahkan ke `VOICE` di `tv.js` bila direkam.
+6. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
 
 ## Struktur
 
@@ -81,6 +96,7 @@ game/room.js         Ruang: pemain, fase, siaran keadaan (TV dapat tvView, tiap 
 game/games.js        Daftar game (GAMES). Kelas game: static info, constructor(room), init(), onPad, onTv?, tvView, padView, stop
 public/tv.*          Layar TV (lobi, intro, soal, buah, akhir); Web Audio sfx
 public/tv-fruit.js   Arena Phaser Tangkap Buah (FruitGame: preload/mount/start/stop/input/debug)
+public/tv-race.js    Arena Phaser Balap Putri (RaceGame: API sama + magic(pid)); satu arena Phaser aktif sekaligus
 public/pad.*         Layar HP (kode, gabung, lobi pilih game, soal, siap/main buah, akhir)
 public/emoji.js      Emoji sebagai gambar Twemoji (public/emoji/*.svg) agar tampil di TV tanpa font emoji
 public/sounds/       Suara hewan (dari rekaman Rumah 3D myhome)

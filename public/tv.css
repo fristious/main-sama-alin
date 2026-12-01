@@ -359,7 +359,8 @@ html {
 }
 
 /* ---------- Tangkap Buah ---------- */
-#fruit {
+#fruit,
+#race {
   position: fixed;
   inset: 0;
 }
@@ -368,6 +369,10 @@ html {
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, #8fd3ff, #dff4ff 70%, #8fd16a 70%);
+}
+
+.race-stage {
+  background: #93d46f;
 }
 
 .fruit-stage canvas {
@@ -619,4 +624,9 @@ html {
 }
 .fruit-card .bubble::after {
   border-top-color: var(--bg2);
+}
+
+/* kartu siap arena: ruang hitung mundur baru dipakai saat hitungan mulai (kartu tidak melebihi layar) */
+.fruit-card .countdown:empty {
+  display: none;
 }

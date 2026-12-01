@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   // Jalur dasar (mis. "/alin/" di fristious.my.id, "/" di jaringan rumah): semua alamat relatif terhadapnya.
   const BASE = location.pathname.replace(/[^/]*$/, "");
-  const screens = ["lobby", "intro", "play", "fruit", "end"];
+  const screens = ["lobby", "intro", "play", "fruit", "race", "end"];
   let ws = null;
   let room = null; // {code, joinUrl, qr}
   let state = null;
@@ -71,6 +71,10 @@
     end: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.4, "triangle", 0.3)),
     catch1: () => [880, 1320].forEach((f, i) => tone(f, i * 0.05, 0.12, "triangle", 0.18)),
     catch3: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.06, 0.2, "triangle", 0.25)),
+    // Balap Putri: rintangan (boing turun), sihir (kilau naik), sampai istana (lonceng)
+    bump: () => [440, 330, 247].forEach((f, i) => tone(f, i * 0.07, 0.16, "sine", 0.22)),
+    magic: () => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.05, 0.25, "sine", 0.16)),
+    finish: () => [784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.11, 0.5, "triangle", 0.28)),
   };
 
   // ---------- suara Alin: rekaman per balon kata (public/sounds/alin/, sumber assets/suara-alin/) ----------
@@ -158,7 +162,11 @@
       state = m;
       render();
     } else if (m.t === "event") onEvent(m.ev);
-    else if (m.t === "input") window.FruitGame && FruitGame.input(m.pid, m.x);
+    else if (m.t === "input") arenaEngine()?.input(m.pid, m.x);
+    else if (m.t === "magic" && window.RaceGame) {
+      RaceGame.magic(m.pid);
+      sfx.magic();
+    }
   }
 
   function onEvent(e) {
@@ -220,11 +228,14 @@
   function render() {
     const { phase, players, view } = state;
     if (phase !== "lobby") pilihSaid = false;
-    const fruitGame = state.gameId === "tangkap-buah" && ["intro", "go", "play"].includes(phase);
-    if (!fruitGame && lastPhase === "play" && window.FruitGame) FruitGame.stop();
-    if (fruitGame) {
-      show("fruit");
-      renderFruit(phase, players, view);
+    const kind = ARENAS[state.gameId] && ["intro", "go", "play"].includes(phase) ? ARENAS[state.gameId] : null;
+    if (!kind && lastPhase === "play" && lastArena) {
+      ENGINES[lastArena]()?.stop();
+      stopMusic();
+    }
+    if (kind) {
+      show(kind);
+      renderArena(kind, phase, players, view);
     } else if (phase === "lobby") {
       show("lobby");
       const grid = $("lobby-players");
@@ -257,11 +268,23 @@
   }
 
 
-  // ---------- Tangkap Buah ----------
-  let fruitTimer = 0;
-  function renderFruit(phase, players, v) {
-    const stage = $("fruit-stage");
-    FruitGame.mount(stage, players, {
+  // ---------- arena Phaser: Tangkap Buah ("fruit") dan Balap Putri ("race") ----------
+  const ARENAS = { "tangkap-buah": "fruit", "balap-putri": "race" };
+  const ENGINES = { fruit: () => window.FruitGame, race: () => window.RaceGame };
+  const ARENA_TEXT = {
+    fruit: { intro: "Ayo tangkap buahnya!", playing: (left) => `Sisa ${left} detik` },
+    race: { intro: "Ayo balapan ke istana!", playing: () => "Menuju istana" },
+  };
+  let lastArena = null;
+  let arenaTimer = 0;
+  const arenaEngine = () => (lastArena ? ENGINES[lastArena]() : null);
+
+  function renderArena(kind, phase, players, v) {
+    const $k = (id) => $(`${kind}-${id}`);
+    const engine = ENGINES[kind]();
+    if (lastArena && lastArena !== kind) ENGINES[lastArena]()?.destroy(); // satu arena Phaser saja (TV lemah)
+    lastArena = kind;
+    engine.mount($k("stage"), players, {
       onCatch: (pid, pts) => {
         send({ t: "catch", pid, pts });
         (pts > 1 ? sfx.catch3 : sfx.catch1)();
@@ -270,11 +293,18 @@
           setTimeout(() => alinVoice(VOICE["Wah, bintang emas!"]), 250);
         }
       },
+      onBump: () => sfx.bump(),
+      onFinish: (pid, place) => {
+        send({ t: "finished", pid, place });
+        sfx.finish();
+        if (place === 1) confetti(80);
+      },
+      onAllDone: () => send({ t: "race-done" }),
       onReady: () => send({ t: "arena" }),
     });
-    FruitGame.setPlayers(players);
+    engine.setPlayers(players);
     // papan skor
-    $("fruit-scores").replaceChildren(
+    $k("scores").replaceChildren(
       ...players.map((p) => {
         const c = document.createElement("div");
         c.className = "chip";
@@ -283,14 +313,15 @@
         return c;
       }),
     );
-    const overlay = $("fruit-overlay");
-    setAlin($("fruit-alin"), phase === "go" ? "jump-3" : "crouch");
-    if (phase !== "play") bubble($("fruit-bubble"), phase === "go" ? "Siap? Satu, dua, tiga… Ayo!" : "Ayo tangkap buahnya!");
+    const overlay = $k("overlay");
+    setAlin($k("alin"), phase === "go" ? "jump-3" : "crouch");
+    // balon tanpa rekaman (mis. "Ayo balapan ke istana!") hanya tampil sebagai tulisan
+    if (phase !== "play") bubble($k("bubble"), phase === "go" ? "Siap? Satu, dua, tiga… Ayo!" : ARENA_TEXT[kind].intro);
     if (phase === "intro") {
       overlay.classList.remove("hidden");
-      $("fruit-count").textContent = "";
-      $("fruit-wait").classList.remove("hidden");
-      $("fruit-ready").replaceChildren(
+      $k("count").textContent = "";
+      $k("wait").classList.remove("hidden");
+      $k("ready").replaceChildren(
         ...players.map((p) => {
           const d = document.createElement("div");
           const ok = v.ready.includes(p.pid);
@@ -299,13 +330,13 @@
           return d;
         }),
       );
-      $("fruit-time").textContent = v.arenaReady ? "Siap-siap…" : "Menyiapkan arena…";
-      $("fruit-wait").innerHTML = v.arenaReady || players.some((p) => !v.ready.includes(p.pid)) ? "Tekan <b>Siap</b> di HP" : "Menyiapkan arena…";
+      $k("time").textContent = v.arenaReady ? "Siap-siap…" : "Menyiapkan arena…";
+      $k("wait").innerHTML = v.arenaReady || players.some((p) => !v.ready.includes(p.pid)) ? "Tekan <b>Siap</b> di HP" : "Menyiapkan arena…";
     } else if (phase === "go") {
       overlay.classList.remove("hidden");
-      $("fruit-wait").classList.add("hidden");
+      $k("wait").classList.add("hidden");
       if (lastPhase !== "go") {
-        const el = $("fruit-count");
+        const el = $k("count");
         let n = 3;
         const step = () => {
           el.innerHTML = `<span>${n > 0 ? n : "Ayo!"}</span>`;
@@ -317,19 +348,48 @@
     } else if (phase === "play") {
       overlay.classList.add("hidden");
       if (lastPhase !== "play") {
-        FruitGame.start();
+        engine.start();
+        if (kind === "race") startMusic("sfx/balap-musik", 0.32);
         const end = Date.now() + (v.endsIn ?? 60000);
-        clearInterval(fruitTimer);
+        clearInterval(arenaTimer);
         const tickTime = () => {
           const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-          $("fruit-time").textContent = `Sisa ${left} detik`;
-          if (left <= 5 && left > 0) sfx.tick();
-          if (left <= 0) clearInterval(fruitTimer);
+          $k("time").innerHTML = kind === "race" ? `${emo("🏰")} ${ARENA_TEXT.race.playing()}` : ARENA_TEXT.fruit.playing(left);
+          if (kind === "fruit" && left <= 5 && left > 0) sfx.tick();
+          if (left <= 0) clearInterval(arenaTimer);
         };
         tickTime();
-        fruitTimer = setInterval(tickTime, 1000);
+        arenaTimer = setInterval(tickTime, 1000);
       }
     }
+  }
+
+  // Musik latar berulang (Balap Putri); tidak ada file = diam
+  let music = null;
+  async function startMusic(name, gain) {
+    stopMusic();
+    if (!ctx || ctx.state !== "running") return;
+    try {
+      const b = await load(name);
+      const s = ctx.createBufferSource();
+      const g = ctx.createGain();
+      s.buffer = b;
+      s.loop = true;
+      g.gain.value = gain;
+      s.connect(g).connect(ctx.destination);
+      s.start();
+      music = { s, g };
+    } catch {}
+  }
+  function stopMusic() {
+    if (!music) return;
+    const { s, g } = music;
+    music = null;
+    try {
+      g.gain.setValueAtTime(g.gain.value, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.6);
+      s.stop(ctx.currentTime + 0.65);
+    } catch {}
   }
 
   function countdown() {
@@ -518,6 +578,6 @@
   // rekaman Alin dimuat di awal (±300 KB) supaya langsung terdengar
   Object.values(VOICE).forEach((f) => load(`alin/${f}`).catch(() => {}));
   alinPreload(["jump-3", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
-  // Unduh Phaser di latar setelah lobi tampil (untuk Tangkap Buah)
+  // Unduh Phaser di latar setelah lobi tampil (untuk Tangkap Buah dan Balap Putri)
   setTimeout(() => window.FruitGame && FruitGame.preload(), 3000);
 })();

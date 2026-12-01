@@ -352,7 +352,7 @@ body {
 
 /* ---------- Kuis Pintar: pilihan angka/huruf ---------- */
 .game-picks {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
 }
 .game-pick {
   font-size: 1.02rem;
@@ -378,4 +378,190 @@ body {
   letter-spacing: 0.12em;
   color: var(--muted);
   word-break: break-all;
+}
+
+/* ---------- Balap Putri ---------- */
+.rotate-hint {
+  font-size: 4.4rem;
+  line-height: 1;
+}
+.rot-phone {
+  display: inline-block;
+  animation: rot-phone 2.4s ease-in-out infinite;
+}
+@keyframes rot-phone {
+  0%, 25% { transform: rotate(0deg); }
+  50%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.race-play {
+  max-width: none;
+  position: relative;
+  justify-content: center;
+}
+.rp-left,
+.rp-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6vh;
+}
+.rp-hint {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.rp-stars {
+  font-size: 2rem;
+}
+
+/* setir: berputar mengikuti kemiringan (±90°) */
+.wheel {
+  --s: min(58vw, 46vh);
+  position: relative;
+  width: var(--s);
+  height: var(--s);
+  transition: transform 0.06s linear;
+}
+.wheel-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: calc(var(--s) * 0.09) solid #ff6fb5;
+  box-shadow: inset 0 0 0 calc(var(--s) * 0.02) #ffd34d, 0 8px 0 #d94f93;
+}
+.wheel-spoke {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 46%;
+  height: 8%;
+  border-radius: 999px;
+  background: #ffd34d;
+}
+.wheel-spoke::after {
+  content: "";
+  position: absolute;
+  left: 46%;
+  width: 8%;
+  top: 0;
+  height: calc(var(--s) * 0.46);
+  border-radius: 999px;
+  background: #ffd34d;
+}
+.wheel-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38%;
+  height: 38%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--s) * 0.22);
+  box-shadow: 0 4px 0 #e3d6c4;
+}
+.race-drag {
+  width: min(86vw, 520px);
+  height: 26vh;
+}
+
+/* tongkat sihir: cincin terisi selama jeda */
+.magic-btn {
+  --size: min(42vw, 34vh);
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #c9a6ff, #8a5cf6);
+  box-shadow: 0 9px 0 #6a3fd1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  animation: bounce 1.4s ease-in-out infinite;
+}
+.magic-btn:active {
+  transform: translateY(5px);
+  box-shadow: 0 4px 0 #6a3fd1;
+}
+.magic-icon {
+  font-size: calc(var(--size) * 0.5);
+}
+.magic-ring {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: conic-gradient(#ffd34d var(--p, 100%), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%);
+  mask: radial-gradient(circle, transparent 62%, #000 63%);
+  pointer-events: none;
+}
+.magic-btn.charging,
+.magic-btn:disabled {
+  filter: grayscale(0.7) brightness(0.95);
+  animation: none;
+}
+
+.rp-place {
+  position: absolute;
+  top: max(2vh, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.2em 0.9em 0.2em 0.3em;
+  font-size: 1.3rem;
+  font-weight: 800;
+  box-shadow: 0 6px 0 #e3d6c4;
+  animation: pop-in 0.4s ease-out;
+}
+.rp-place .emo,
+.rp-place .emoji {
+  font-size: 2.4rem;
+}
+
+/* HP mendatar: setir di kiri, tongkat sihir di kanan */
+@media (orientation: landscape) {
+  .race-play.active {
+    flex-direction: row;
+    justify-content: space-around;
+    align-items: center;
+    gap: 4vw;
+    padding: max(2vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) max(2vh, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  }
+  .wheel {
+    --s: min(70vh, 44vw);
+  }
+  .magic-btn {
+    --size: min(46vh, 26vw);
+  }
+  .race-drag {
+    width: 44vw;
+    height: 62vh;
+  }
+  .rp-place {
+    top: 2vh;
+  }
+  #s-race-ready.active {
+    gap: 1.4vh;
+  }
+  #s-race-ready .rotate-hint {
+    display: none;
+  }
+  #s-race-ready .fr-alin {
+    height: 20vh;
+  }
+  #s-race-ready .btn.big {
+    max-width: 60vw;
+    font-size: 1.5rem;
+    padding: 0.4em;
+  }
 }

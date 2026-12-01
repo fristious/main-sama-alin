@@ -109,6 +109,8 @@
     if (e.t === "caught") buzz(e.pts > 1 ? [30, 30, 30, 30, 60] : 25);
     else if (e.t === "correct") (buzz([30, 40, 30]), sfx("benar"));
     else if (e.t === "wrong") (buzz(120), sfx("salah", 0.7));
+    else if (e.t === "magic") buzz([20, 30, 20, 30, 60]);
+    else if (e.t === "finished") (buzz([60, 60, 120]), sfx("benar"));
   }
 
   // ---------- masuk ----------
@@ -179,25 +181,33 @@
   $("lobby-go").onclick = () => send({ t: "lobby" });
 
 
-  // ---------- Tangkap Buah: sensor kemiringan / geser jari ----------
+  // ---------- Tangkap Buah & Balap Putri: sensor kemiringan / geser jari ----------
+  // Kemiringan dibaca sebagai gravitasi searah sisi kanan LAYAR (bukan sisi HP), jadi benar untuk HP tegak
+  // (Tangkap Buah) maupun mendatar seperti setir (Balap Putri), ke sisi mana pun HP diputar.
   const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const RANGE = 5.6; // m/s² gravitasi samping ≈ miring 35° = ujung lintasan
-  let motion = { on: false, mode: localStorage.getItem("msa-mode") || "tilt", offset: 0, dir: IOS ? 1 : -1, raw: 0, x: 0, lastSent: 0, sentX: 9, gotEvent: false };
+  const RANGE = { fruit: 5.6, race: 4.9 }; // m/s² ≈ miring 35° / 30° = ujung
+  let motion = { on: false, mode: localStorage.getItem("msa-mode") || "tilt", game: "fruit", offset: 0, dir: IOS ? 1 : -1, raw: 0, x: 0, lastSent: 0, sentX: 9, gotEvent: false };
   if (localStorage.getItem("msa-flip") === "1") motion.dir *= -1;
   let wakeLock = null;
 
+  function screenAngle() {
+    const a = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : Number(window.orientation) || 0;
+    return (a * Math.PI) / 180;
+  }
   function onMotion(e) {
     const g = e.accelerationIncludingGravity;
     if (!g || g.x == null) return;
     motion.gotEvent = true;
-    motion.raw = g.x;
+    const a = screenAngle();
+    motion.raw = g.x * Math.cos(a) - (g.y || 0) * Math.sin(a);
     if (motion.mode !== "tilt") return;
-    setX(((g.x - motion.offset) / RANGE) * motion.dir);
+    setX(((motion.raw - motion.offset) / RANGE[motion.game]) * motion.dir);
   }
   function setX(x) {
     x = Math.max(-1, Math.min(1, x));
     motion.x = x;
-    $("fp-dot").style.left = `calc(${((x + 1) / 2) * 100}% - 16px)`;
+    if (motion.game === "fruit") $("fp-dot").style.left = `calc(${((x + 1) / 2) * 100}% - 16px)`;
+    else $("rp-wheel").style.transform = `rotate(${x * 90}deg)`;
     const now = Date.now();
     if (now - motion.lastSent > 40 && Math.abs(x - motion.sentX) > 0.01) {
       motion.lastSent = now;
@@ -225,6 +235,7 @@
     motion.on = false;
     wakeLock?.release?.().catch(() => {});
     wakeLock = null;
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }
   async function keepAwake() {
     try {
@@ -237,69 +248,101 @@
     motion.offset = motion.raw;
     setX(0);
   }
+  // HP diputar setelah kalibrasi (mis. baru dimiringkan ke mendatar): titik tengah diulang
+  const reorient = () => motion.on && motion.mode === "tilt" && setTimeout(calibrate, 500);
+  screen.orientation?.addEventListener?.("change", reorient);
+  window.addEventListener("orientationchange", reorient);
+
   function setMode(mode) {
     motion.mode = mode;
     localStorage.setItem("msa-mode", mode);
-    $("fp-drag").classList.toggle("hidden", mode !== "drag");
-    $("fp-hint").textContent = mode === "drag" ? "Geser jari ke kiri dan kanan!" : "Miringkan HP ke kiri dan kanan!";
-    $("fp-mode").textContent = mode === "drag" ? "Pakai miring" : "Pakai jari";
-    $("fp-center").classList.toggle("hidden", mode === "drag");
+    const drag = mode === "drag";
+    $("fp-drag").classList.toggle("hidden", !drag);
+    $("rp-drag").classList.toggle("hidden", !drag);
+    $("rp-wheel").classList.toggle("hidden", drag);
+    $("fp-hint").textContent = drag ? "Geser jari ke kiri dan kanan!" : "Miringkan HP ke kiri dan kanan!";
+    $("rp-hint").textContent = drag ? "Lepas jari = lurus" : "Miringkan HP seperti setir!";
+    document.querySelectorAll(".act-mode").forEach((b) => (b.textContent = drag ? "Pakai miring" : "Pakai jari"));
+    document.querySelectorAll(".act-center").forEach((b) => b.classList.toggle("hidden", drag));
   }
 
-  $("fr-ready").onclick = async () => {
+  async function readyTap(game) {
     buzz(30);
+    motion.game = game;
+    if (game === "race") {
+      // Android: layar penuh + kunci mendatar (iPhone tidak bisa; cukup diputar sendiri)
+      try {
+        await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+        await screen.orientation?.lock?.("landscape");
+      } catch {}
+    }
     const ok = motion.mode === "tilt" ? await startMotion() : false;
     keepAwake();
     if (motion.mode === "tilt" && !ok) {
       toast("Sensor gerak tidak bisa dipakai, pakai geser jari ya", 4000);
       setMode("drag");
     } else if (ok) {
-      // tunggu data sensor pertama, lalu jadikan posisi sekarang sebagai titik tengah
+      // tunggu data sensor pertama (dan HP selesai berputar), lalu jadikan posisi sekarang titik tengah
       setTimeout(() => {
         if (!motion.gotEvent) {
           toast("Sensor gerak tidak merespons, pakai geser jari ya", 4000);
           setMode("drag");
         } else calibrate();
-      }, 600);
+      }, game === "race" ? 900 : 600);
     }
     send({ t: "ready" });
-  };
-  $("fp-center").onclick = () => {
-    calibrate();
-    buzz(20);
-  };
-  $("fp-mode").onclick = async () => {
-    if (motion.mode === "drag") {
-      if (await startMotion()) {
-        setMode("tilt");
-        setTimeout(calibrate, 300);
-      } else toast("Sensor gerak tidak tersedia di HP ini");
-    } else setMode("drag");
-  };
-  // Tekan lama "Tengahkan" = balik arah miring (kalau keranjang bergerak terbalik)
-  let flipTimer = 0;
-  $("fp-center").addEventListener("pointerdown", () => {
-    flipTimer = setTimeout(() => {
-      motion.dir *= -1;
-      localStorage.setItem("msa-flip", localStorage.getItem("msa-flip") === "1" ? "0" : "1");
-      toast("Arah miring dibalik");
-      buzz([20, 40, 20]);
-    }, 900);
+  }
+  $("fr-ready").onclick = () => readyTap("fruit");
+  $("rr-ready").onclick = () => readyTap("race");
+
+  document.querySelectorAll(".act-center").forEach((b) => {
+    b.onclick = () => {
+      calibrate();
+      buzz(20);
+    };
+    // Tekan lama "Tengahkan" = balik arah miring (kalau gerakannya terbalik)
+    let flipTimer = 0;
+    b.addEventListener("pointerdown", () => {
+      flipTimer = setTimeout(() => {
+        motion.dir *= -1;
+        localStorage.setItem("msa-flip", localStorage.getItem("msa-flip") === "1" ? "0" : "1");
+        toast("Arah miring dibalik");
+        buzz([20, 40, 20]);
+      }, 900);
+    });
+    b.addEventListener("pointerup", () => clearTimeout(flipTimer));
+    b.addEventListener("pointerleave", () => clearTimeout(flipTimer));
   });
-  $("fp-center").addEventListener("pointerup", () => clearTimeout(flipTimer));
-  const drag = $("fp-drag");
-  const dragMove = (e) => {
-    if (motion.mode !== "drag") return;
-    const r = drag.getBoundingClientRect();
-    setX(((e.clientX - r.left) / r.width) * 2 - 1);
-  };
-  drag.addEventListener("pointerdown", (e) => {
-    drag.setPointerCapture(e.pointerId);
-    dragMove(e);
+  document.querySelectorAll(".act-mode").forEach((b) => {
+    b.onclick = async () => {
+      if (motion.mode === "drag") {
+        if (await startMotion()) {
+          setMode("tilt");
+          setTimeout(calibrate, 300);
+        } else toast("Sensor gerak tidak tersedia di HP ini");
+      } else setMode("drag");
+    };
   });
-  drag.addEventListener("pointermove", dragMove);
+  for (const id of ["fp-drag", "rp-drag"]) {
+    const drag = $(id);
+    const dragMove = (e) => {
+      if (motion.mode !== "drag") return;
+      const r = drag.getBoundingClientRect();
+      setX(((e.clientX - r.left) / r.width) * 2 - 1);
+    };
+    drag.addEventListener("pointerdown", (e) => {
+      drag.setPointerCapture(e.pointerId);
+      dragMove(e);
+    });
+    drag.addEventListener("pointermove", dragMove);
+    // setir kembali lurus saat jari dilepas (Balap Putri); keranjang Tangkap Buah tetap di tempat
+    const release = () => motion.game === "race" && motion.mode === "drag" && setX(0);
+    drag.addEventListener("pointerup", release);
+    drag.addEventListener("pointercancel", release);
+  }
 
   function renderFruit(phase, v, mine) {
+    motion.game = "fruit";
     if (phase === "intro") {
       $("fr-ready").classList.toggle("hidden", v.ready);
       $("fr-waiting").classList.toggle("hidden", !v.ready);
@@ -314,12 +357,59 @@
     show("s-fruit-play");
   }
 
+  // ---------- Balap Putri: tongkat sihir ----------
+  let magicReadyAt = 0;
+  let magicMs = 15000;
+  let magicRaf = 0;
+  function drawMagic() {
+    const left = Math.max(0, magicReadyAt - Date.now());
+    const btn = $("rp-magic");
+    btn.classList.toggle("charging", left > 0);
+    $("rp-ring").style.setProperty("--p", `${(1 - left / magicMs) * 100}%`);
+    magicRaf = left > 0 ? requestAnimationFrame(drawMagic) : 0;
+  }
+  $("rp-magic").onclick = () => {
+    if (Date.now() < magicReadyAt || state?.phase !== "play") return;
+    magicReadyAt = Date.now() + magicMs; // langsung terkunci; server yang menentukan
+    send({ t: "magic" });
+    if (!magicRaf) drawMagic();
+  };
+  const MEDALS = ["🥇", "🥈", "🥉"];
+  function renderRace(phase, v, mine) {
+    motion.game = "race";
+    if (phase === "intro") {
+      $("rr-ready").classList.toggle("hidden", v.ready);
+      $("rr-waiting").classList.toggle("hidden", !v.ready);
+      setAlin($("rr-alin"), v.ready ? "idle" : "crouch");
+      return show("s-race-ready");
+    }
+    setMode(motion.mode);
+    setEmo($("rp-face"), mine.avatar);
+    $("rp-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    magicMs = v.magicMs || magicMs;
+    if (phase === "go") $("rp-hint").textContent = "Siap-siap… lihat TV!";
+    else {
+      // jeda dari server; ketukan yang baru saja dikirim (belum dibalas server) tetap terkunci
+      const now = Date.now();
+      if (v.magicIn) magicReadyAt = now + v.magicIn;
+      else if (magicReadyAt - now < magicMs - 1500) magicReadyAt = 0;
+      if (!magicRaf) drawMagic();
+    }
+    $("rp-magic").disabled = phase !== "play";
+    const pl = $("rp-place");
+    pl.classList.toggle("hidden", !v.place);
+    if (v.place) pl.innerHTML = `${emo(MEDALS[v.place - 1] || "🏅")}<span>Sampai di istana!</span>`;
+    keepAwake();
+    show("s-race-play");
+  }
+
   // ---------- tampilan ----------
   let lastKey = "";
   function render() {
     const { phase, players, view } = state;
     const mine = players.find((p) => p.pid === pid) || me;
     if (state.gameId === "tangkap-buah" && ["intro", "go", "play"].includes(phase)) return renderFruit(phase, view, mine);
+    if (state.gameId === "balap-putri" && ["intro", "go", "play"].includes(phase)) return renderRace(phase, view, mine);
     if (phase !== "go" && phase !== "play") stopMotion();
     if (phase === "lobby") {
       setEmo($("me-avatar"), mine.avatar);

@@ -175,7 +175,7 @@ class TangkapBuah {
   init() {
     this.room.phase = "intro";
     this.room.broadcast();
-    this.later(TangkapBuah.READY_MS, () => this.go());
+    this.later(this.constructor.READY_MS, () => this.go());
   }
 
   later(ms, fn) {
@@ -197,14 +197,14 @@ class TangkapBuah {
     }
     this.room.phase = "go";
     this.room.broadcast();
-    this.later(TangkapBuah.GO_MS, () => this.play());
+    this.later(this.constructor.GO_MS, () => this.play());
   }
 
   play() {
     this.room.phase = "play";
-    this.endsAt = Date.now() + TangkapBuah.PLAY_MS;
+    this.endsAt = Date.now() + this.constructor.PLAY_MS;
     this.room.broadcast();
-    this.later(TangkapBuah.PLAY_MS, () => this.finish());
+    this.later(this.constructor.PLAY_MS, () => this.finish());
   }
 
   finish() {
@@ -252,11 +252,11 @@ class TangkapBuah {
 
   tvView() {
     return {
-      game: TangkapBuah.info,
+      game: this.constructor.info,
       ready: [...this.ready],
       arenaReady: !!this.arenaReady,
-      playMs: TangkapBuah.PLAY_MS,
-      goMs: TangkapBuah.GO_MS,
+      playMs: this.constructor.PLAY_MS,
+      goMs: this.constructor.GO_MS,
       endsIn: this.room.phase === "play" ? Math.max(0, this.endsAt - Date.now()) : null,
     };
   }
@@ -267,6 +267,71 @@ class TangkapBuah {
 }
 
 GAMES[TangkapBuah.info.id] = TangkapBuah;
+
+// ---------------------------------------------------------------------------------------------
+// Balap Putri: kereta kencana tiap pemain melaju sendiri di jalan pelangi menuju istana (Phaser di TV).
+// HP dipegang mendatar seperti setir (miring = belok; atau geser jari). Tombol sihir: kereta melesat dan
+// bintang bertebaran di depan semua pemain. Alur sama dengan Tangkap Buah (siap -> hitung mundur -> main -> selesai);
+// TV yang menjalankan balapan dan melapor bintang ("catch"), sampai istana ("finished") dan semua sudah sampai ("race-done").
+class BalapPutri extends TangkapBuah {
+  static info = { id: "balap-putri", title: "Balap Putri", emoji: "👸", desc: "Setir kereta kencana ke istana, pegang HP mendatar!" };
+  static PLAY_MS = 100000; // batas aman; biasanya selesai saat semua sampai istana (±65 dtk)
+  static MAGIC_MS = 15000; // jeda tombol sihir
+  static PLACE_BONUS = [3, 2]; // bintang tambahan juara 1 dan 2; yang lain tetap dapat 1
+
+  constructor(room) {
+    super(room);
+    this.magicAt = new Map(); // pid -> waktu sihir terakhir
+    this.places = new Map(); // pid -> urutan sampai
+  }
+
+  onPad(p, m) {
+    if (m.t !== "magic") return super.onPad(p, m);
+    if (this.room.phase !== "play") return;
+    const now = Date.now();
+    if (now - (this.magicAt.get(p.pid) ?? -Infinity) < BalapPutri.MAGIC_MS) return;
+    this.magicAt.set(p.pid, now);
+    this.room.sendTv({ t: "magic", pid: p.pid });
+    this.room.padEvent(p, { t: "magic" });
+    this.room.broadcast();
+  }
+
+  onTv(m) {
+    if (m.t === "finished" && this.room.phase === "play") {
+      const p = this.room.players.get(m.pid);
+      if (!p || this.places.has(p.pid)) return;
+      const place = this.places.size + 1;
+      this.places.set(p.pid, place);
+      const bonus = BalapPutri.PLACE_BONUS[place - 1] ?? 1;
+      p.stars += bonus;
+      this.room.padEvent(p, { t: "finished", place, bonus });
+      this.room.broadcast();
+      return;
+    }
+    if (m.t === "race-done" && this.room.phase === "play") {
+      this.stop(); // batalkan batas waktu
+      this.finish();
+      return;
+    }
+    super.onTv(m);
+  }
+
+  tvView() {
+    return { ...super.tvView(), places: Object.fromEntries(this.places) };
+  }
+
+  padView(p) {
+    const last = this.magicAt.get(p.pid);
+    return {
+      ...super.padView(p),
+      magicIn: last == null ? 0 : Math.max(0, BalapPutri.MAGIC_MS - (Date.now() - last)),
+      magicMs: BalapPutri.MAGIC_MS,
+      place: this.places.get(p.pid) ?? null,
+    };
+  }
+}
+
+GAMES[BalapPutri.info.id] = BalapPutri;
 
 // ---------------------------------------------------------------------------------------------
 // Kuis Pintar: penjumlahan sederhana (hasil maksimal 10, digambar sebagai benda yang bisa dihitung) dan

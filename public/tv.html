@@ -27,7 +27,7 @@
       <div class="lobby-right">
         <h2 id="lobby-title">Siapa yang ikut main?</h2>
         <div id="lobby-players" class="players-grid"></div>
-        <p id="lobby-hint" class="hint">Pilih game di HP: <b>Tebak Hewan</b> <span class="emoji">🐾</span>, <b>Tangkap Buah</b> <span class="emoji">🍎</span>, atau <b>Kuis Pintar</b> <span class="emoji">🧮</span></p>
+        <p id="lobby-hint" class="hint">Pilih game di HP: <b>Tebak Hewan</b> <span class="emoji">🐾</span>, <b>Tangkap Buah</b> <span class="emoji">🍎</span>, <b>Kuis Pintar</b> <span class="emoji">🧮</span>, atau <b>Balap Putri</b> <span class="emoji">👸</span></p>
       </div>
       <div class="lobby-alin" aria-hidden="true">
         <div id="lobby-bubble" class="bubble">Halo! Ayo main sama Alin!</div>
@@ -82,6 +82,26 @@
       </div>
     </section>
 
+    <!-- Balap Putri: arena Phaser + papan skor + layar petunjuk/siap (kelas sama dengan Tangkap Buah) -->
+    <section id="race" class="screen">
+      <div id="race-stage" class="fruit-stage race-stage"></div>
+      <div class="fruit-hud">
+        <div id="race-time" class="round"></div>
+        <div id="race-scores" class="fruit-scores"></div>
+      </div>
+      <div id="race-overlay" class="fruit-overlay">
+        <div class="fruit-card card">
+          <div id="race-bubble" class="bubble fruit-bubble">Ayo balapan ke istana!</div>
+          <img id="race-alin" class="alin fruit-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+          <div class="fruit-title"><span class="emoji">👸</span> Balap Putri!</div>
+          <p class="fruit-how"><span class="emoji">📱</span> Pegang HP <b>mendatar seperti setir</b>, miringkan untuk belok. Tekan <span class="emoji">🪄</span> untuk sihir!</p>
+          <div id="race-ready" class="fruit-ready"></div>
+          <div id="race-count" class="countdown"></div>
+          <p id="race-wait" class="fruit-wait">Tekan <b>Siap</b> di HP</p>
+        </div>
+      </div>
+    </section>
+
     <!-- Akhir -->
     <section id="end" class="screen center">
       <h1 class="big-title">Hebat semua! <span class="emoji">🎉</span></h1>
@@ -98,6 +118,7 @@
   <script src="emoji.js"></script>
   <script src="alin.js"></script>
   <script src="tv-fruit.js"></script>
+  <script src="tv-race.js"></script>
   <script src="tv.js"></script>
 </body>
 </html>

@@ -38,6 +38,7 @@
       <button class="game-pick" data-game="tebak-hewan"><span class="emoji">🐾</span><b>Tebak Hewan</b></button>
       <button class="game-pick" data-game="tangkap-buah"><span class="emoji">🍎</span><b>Tangkap Buah</b></button>
       <button class="game-pick" data-game="kuis-pintar"><span class="emoji">🧮</span><b>Kuis Pintar</b></button>
+      <button class="game-pick" data-game="balap-putri"><span class="emoji">👸</span><b>Balap Putri</b></button>
     </div>
   </section>
 
@@ -78,9 +79,44 @@
     <p id="fp-hint" class="lead">Miringkan HP ke kiri dan kanan!</p>
     <div id="fp-drag" class="drag-pad hidden">Geser jari di sini</div>
     <div class="fp-tools">
-      <button id="fp-mode" class="btn ghost small">Pakai jari</button>
-      <button id="fp-center" class="btn ghost small">Tengahkan</button>
+      <button class="btn ghost small act-mode">Pakai jari</button>
+      <button class="btn ghost small act-center">Tengahkan</button>
     </div>
+  </section>
+
+  <!-- Balap Putri: siap (putar HP mendatar) -->
+  <section id="s-race-ready" class="screen center">
+    <img id="rr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+    <p class="lead big"><span class="emoji">👸</span> Balap Putri!</p>
+    <div class="rotate-hint"><span class="emoji rot-phone">📱</span></div>
+    <p class="lead">Putar HP <b>mendatar</b>, pegang dua tangan seperti setir, lalu tekan <b>Siap</b>.</p>
+    <button id="rr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
+    <p id="rr-waiting" class="lead hidden">Menunggu yang lain…</p>
+  </section>
+
+  <!-- Balap Putri: setir + tongkat sihir (tata letak mendatar) -->
+  <section id="s-race-play" class="screen race-play">
+    <div class="rp-left">
+      <div id="rp-wheel" class="wheel" aria-hidden="true">
+        <div class="wheel-rim"></div>
+        <div class="wheel-spoke"></div>
+        <div id="rp-face" class="wheel-hub emoji"></div>
+      </div>
+      <div id="rp-drag" class="drag-pad race-drag hidden">Geser jari ke kiri dan kanan</div>
+      <p id="rp-hint" class="rp-hint">Miringkan HP seperti setir!</p>
+    </div>
+    <div class="rp-right">
+      <div id="rp-stars" class="e-stars rp-stars"></div>
+      <button id="rp-magic" class="magic-btn" aria-label="Tongkat sihir">
+        <span class="magic-ring" id="rp-ring"></span>
+        <span class="emoji magic-icon">🪄</span>
+      </button>
+      <div class="fp-tools">
+        <button class="btn ghost small act-mode">Pakai jari</button>
+        <button class="btn ghost small act-center">Tengahkan</button>
+      </div>
+    </div>
+    <div id="rp-place" class="rp-place hidden"></div>
   </section>
 
   <!-- Akhir -->

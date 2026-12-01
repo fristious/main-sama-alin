@@ -19,11 +19,11 @@
   const ALIN_H = 190;
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
 
-  let phaserReady = null;
+  // Phaser dimuat sekali untuk semua arena (Tangkap Buah, Balap Putri)
   function loadPhaser() {
     if (window.Phaser) return Promise.resolve();
-    if (!phaserReady) {
-      phaserReady = new Promise((ok, fail) => {
+    if (!window.__phaserLoading) {
+      window.__phaserLoading = new Promise((ok, fail) => {
         const s = document.createElement("script");
         s.src = `${BASE}vendor/phaser.min.js`;
         s.onload = ok;
@@ -31,7 +31,7 @@
         document.head.append(s);
       });
     }
-    return phaserReady;
+    return window.__phaserLoading;
   }
 
   let game = null;
