@@ -1,7 +1,8 @@
 # Versi UJI Main sama Alin: membaca langsung folder proyek (tanpa build ulang).
 # - berkas di public/ langsung terpakai (muat ulang halaman);
 # - server.js / game/*.js: server dimulai ulang otomatis (node --watch).
-# Alamat: https://main.fristious.my.id:8443/tv (hanya dari Wi-Fi rumah / Tailscale; Caddy di ~/edge-proxy).
+# Alamat: https://main.fristious.my.id:8443/tv (Wi-Fi rumah, cepat) atau https://fristious.my.id/main-uji/tv (internet);
+# Caddy di ~/edge-proxy. QR mengikuti alamat yang dibuka TV.
 # Jalankan: docker compose -f docker-compose.uji.yml up -d   Hentikan: ... down
 name: main-sama-alin-uji
 services:
@@ -18,5 +19,6 @@ services:
       - ./public:/app/public:ro
     environment:
       PUBLIC_URL: https://main.fristious.my.id:8443
+      INTERNET_URL: https://fristious.my.id/main-uji
       TZ: Asia/Jakarta
     mem_limit: 128m

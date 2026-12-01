@@ -129,7 +129,7 @@ assets/              Logo asli (logo-transparan.png) -> public/logo.webp & logo.
 
 ## Menjalankan dan deploy
 
-- **Versi uji** (2026-12-01): `https://main.fristious.my.id:8443/tv` (hanya Wi-Fi rumah / Tailscale). Container
+- **Versi uji** (2026-12-01): `https://main.fristious.my.id:8443/tv` (Wi-Fi rumah) atau `https://fristious.my.id/main-uji/tv` (internet, lewat Cloudflare). Container
   `main-sama-alin-uji` (`docker-compose.uji.yml`, port 3091) membaca langsung folder proyek: ubah berkas di `public/` →
   cukup muat ulang halaman; ubah `server.js`/`game/` → server dimulai ulang otomatis (`node --watch`, ruang ikut hilang).
   QR di versi uji menunjuk ke alamat uji. Alur: ubah → coba di laptop/TV lewat alamat uji → baru deploy versi utama.
