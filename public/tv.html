@@ -29,11 +29,15 @@
         <div id="lobby-players" class="players-grid"></div>
         <p id="lobby-hint" class="hint">Pilih game di HP: <b>Tebak Hewan</b> <span class="emoji">🐾</span> atau <b>Tangkap Buah</b> <span class="emoji">🍎</span></p>
       </div>
+      <div class="lobby-alin" aria-hidden="true">
+        <div id="lobby-bubble" class="bubble">Halo! Ayo main sama Alin!</div>
+        <img id="lobby-alin" class="alin alin-wave" src="alin/melambai.webp" alt="" data-pose="melambai" draggable="false">
+      </div>
     </section>
 
     <!-- Pembuka -->
     <section id="intro" class="screen center">
-      <div class="intro-emoji emoji">🐾</div>
+      <img id="intro-alin" class="alin intro-alin" src="alin/kaca-pembesar.webp" alt="" data-pose="kaca-pembesar" draggable="false">
       <h1 class="big-title">Tebak Hewan!</h1>
       <p class="sub">Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP</p>
       <div id="countdown" class="countdown"></div>
@@ -50,6 +54,10 @@
         <div id="subject" class="subject emoji"></div>
         <div id="subject-name" class="subject-name"></div>
       </div>
+      <div class="play-alin" aria-hidden="true">
+        <div id="play-bubble" class="bubble">Hmm…</div>
+        <img id="play-alin" class="alin" src="alin/bingung.webp" alt="" data-pose="bingung" draggable="false">
+      </div>
       <div id="play-players" class="players-row"></div>
     </section>
 
@@ -62,6 +70,7 @@
       </div>
       <div id="fruit-overlay" class="fruit-overlay">
         <div class="fruit-card card">
+          <img id="fruit-alin" class="alin fruit-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
           <div class="fruit-title"><span class="emoji">🍎</span> Tangkap Buah!</div>
           <p class="fruit-how"><span class="emoji">📱</span> Pegang HP, <b>miringkan ke kiri dan kanan</b> untuk menggerakkan keranjang</p>
           <div id="fruit-ready" class="fruit-ready"></div>
@@ -76,12 +85,15 @@
       <h1 class="big-title">Hebat semua! <span class="emoji">🎉</span></h1>
       <div id="podium" class="podium"></div>
       <p class="hint">Tekan <b>Main lagi</b> di HP, atau OK di remote</p>
+      <img class="alin end-alin left" src="alin/sorak.webp" alt="" draggable="false">
+      <img class="alin end-alin right" src="alin/hadiah.webp" alt="" draggable="false">
     </section>
   </main>
   <div id="sound-hint" class="sound-hint hidden"><span class="emoji">🔈</span> Tekan OK di remote untuk menyalakan suara</div>
   <div id="conn" class="conn hidden">Menyambung ulang…</div>
   <canvas id="confetti"></canvas>
   <script src="emoji.js"></script>
+  <script src="alin.js"></script>
   <script src="tv-fruit.js"></script>
   <script src="tv.js"></script>
 </body>

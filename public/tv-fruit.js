@@ -10,6 +10,10 @@
   const BASKET_W = 190;
   const FRUITS = ["🍎", "🍌", "🍊", "🍉", "🍇", "🍓", "🍐", "🍑", "🍏", "🥭"];
   const GOLD = "🌟";
+  // Alin berlari bolak-balik di bukit di belakang keranjang; melompat saat ada bintang emas tertangkap
+  const ALIN_POSES = ["idle", "run-1", "jump-3", "sorak"];
+  const ALIN_FEET = GROUND - 40;
+  const ALIN_H = 190;
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
 
   let phaserReady = null;
@@ -43,6 +47,7 @@
 
       preload() {
         for (const e of [...FRUITS, GOLD]) this.load.svg(`f-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 120, height: 120 });
+        for (const p of ALIN_POSES) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
       }
 
@@ -50,6 +55,7 @@
         scene = this;
         this.running = false;
         this.drawWorld();
+        this.makeAlin();
         this.baskets = new Map();
         this.fruits = this.add.group();
         this.spawnIn = 0;
@@ -89,6 +95,60 @@
           c.speed = 12 + i * 6;
           return c;
         });
+      }
+
+      makeAlin() {
+        const a = this.add.sprite(W * 0.3, ALIN_FEET, "alin-idle").setOrigin(0.5, 1);
+        a.dir = 1;
+        a.busy = false; // sedang melompat/bersorak
+        this.alin = a;
+        this.alinPose("idle");
+        // napas kecil saat diam
+        this.alinBob = this.tweens.add({ targets: a, scaleY: { from: a.scaleY, to: a.scaleY * 1.025 }, yoyo: true, repeat: -1, duration: 700, ease: "Sine.easeInOut" });
+      }
+
+      /** Ganti gambar Alin dengan tinggi tetap (tiap pose berbeda ukuran). */
+      alinPose(pose) {
+        const a = this.alin;
+        if (a.texture.key !== `alin-${pose}`) a.setTexture(`alin-${pose}`);
+        const h = a.frame.realHeight || a.height;
+        a.setScale(ALIN_H / h);
+      }
+
+      alinJump() {
+        const a = this.alin;
+        if (!a || a.busy) return;
+        a.busy = true;
+        this.alinPose("jump-3");
+        a.setFlipX(false);
+        a.rotation = 0;
+        this.tweens.add({
+          targets: a, y: ALIN_FEET - 120, duration: 260, yoyo: true, ease: "Quad.easeOut",
+          onComplete: () => {
+            a.busy = false;
+            a.y = ALIN_FEET;
+          },
+        });
+      }
+
+      updateAlin(dt) {
+        const a = this.alin;
+        if (!a || a.busy) return;
+        if (!this.running) {
+          if (a.texture.key !== "alin-idle" && a.texture.key !== "alin-sorak") this.alinPose("idle");
+          a.setFlipX(false);
+          a.rotation = 0;
+          return;
+        }
+        // lari: satu pose lari + pantulan langkah dan sedikit miring (lembar sprite tidak punya siklus lari yang jelas)
+        this.alinPose("run-1");
+        a.x += a.dir * 230 * dt;
+        if (a.x > W - 300) a.dir = -1;
+        if (a.x < 300) a.dir = 1;
+        a.setFlipX(a.dir < 0); // gambar lari menghadap kanan
+        a.step = (a.step || 0) + dt * 11;
+        a.y = ALIN_FEET - Math.abs(Math.sin(a.step)) * 16;
+        a.rotation = a.dir * (0.05 + Math.sin(a.step * 2) * 0.03);
       }
 
       makeBasket(p, index, total) {
@@ -143,12 +203,21 @@
       begin() {
         this.running = true;
         this.elapsed = 0;
+        this.alinBob?.pause();
+        if (this.alin) this.alin.y = ALIN_FEET;
         this.spawnIn = 600;
       }
 
       halt() {
         this.running = false;
         this.fruits.clear(true, true);
+        if (this.alin) {
+          this.alin.busy = false;
+          this.alin.y = ALIN_FEET;
+          this.alin.setFlipX(false);
+          this.alin.rotation = 0;
+          this.alinPose("sorak");
+        }
       }
 
       spawn() {
@@ -177,7 +246,10 @@
         this.tweens.add({ targets: basket, scaleX: 1.08, scaleY: 0.92, yoyo: true, duration: 90 });
         const txt = this.add.text(basket.x, BASKET_Y - 190, `+${f.pts}`, { fontFamily: "'Baloo 2', sans-serif", fontSize: f.pts > 1 ? "72px" : "56px", fontStyle: "800", color: f.pts > 1 ? "#ffc145" : "#ffffff", stroke: "#2b2140", strokeThickness: 10 }).setOrigin(0.5);
         this.tweens.add({ targets: txt, y: txt.y - 90, alpha: 0, duration: 800, ease: "Cubic.easeOut", onComplete: () => txt.destroy() });
-        if (f.pts > 1) this.burst(basket.x, BASKET_Y - 60, 0xffc145);
+        if (f.pts > 1) {
+          this.burst(basket.x, BASKET_Y - 60, 0xffc145);
+          this.alinJump();
+        }
         else this.burst(basket.x, BASKET_Y - 60, 0xffffff, 6);
       }
 
@@ -205,6 +277,7 @@
           const tx = this.xFor(targets.get(pid) ?? 0);
           b.x += (tx - b.x) * Math.min(1, dt * 14);
         }
+        this.updateAlin(dt);
         if (!this.running) return;
         this.elapsed += dtMs;
         this.spawnIn -= dtMs;

@@ -131,3 +131,50 @@ body {
   height: auto;
   filter: drop-shadow(0 8px 14px rgba(43, 33, 64, 0.18));
 }
+
+/* Alin, maskot (alin.js, public/alin/*.webp) */
+.alin {
+  display: block;
+  width: auto;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 10px 12px rgba(43, 33, 64, 0.18));
+}
+
+.alin-pop {
+  animation: pop-in 0.35s ease-out;
+}
+
+.alin-wave {
+  transform-origin: 50% 100%;
+  animation: alin-sway 2.6s ease-in-out infinite;
+}
+
+@keyframes alin-sway {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  50% { transform: rotate(2.5deg) translateY(-1.5%); }
+}
+
+/* Balon kata */
+.bubble {
+  position: relative;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 24px;
+  padding: 0.45em 0.9em;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  transform: translateX(-50%);
+  border: 14px solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+}

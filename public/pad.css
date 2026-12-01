@@ -326,3 +326,26 @@ body {
   font-size: 1rem;
   padding: 0.5em 1em;
 }
+
+/* ---------- Alin di HP ---------- */
+.pick-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+}
+.pick-alin {
+  height: 104px;
+}
+.intro-alin {
+  height: 30vh;
+}
+.r-alin {
+  height: 26vh;
+}
+.fr-alin {
+  height: 22vh;
+}
+.e-alin {
+  height: 22vh;
+}

@@ -35,7 +35,7 @@ async function serveFile(res, file, extraHeaders = {}) {
     if (!st.isFile()) throw new Error("bukan berkas");
     // Aset besar yang jarang berubah (Phaser, emoji, suara, logo) disimpan browser 30 hari; halaman & skrip game selalu dicek ulang.
     const rel = path.relative(PUBLIC, file);
-    const longCache = /^(vendor|emoji|sounds)\//.test(rel) || /^logo\./.test(rel);
+    const longCache = /^(vendor|emoji|sounds|alin)\//.test(rel) || /^logo\./.test(rel);
     const cache = longCache ? "public, max-age=2592000" : "no-cache";
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": cache, ...extraHeaders });
     res.end(await readFile(file));

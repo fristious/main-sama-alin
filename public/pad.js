@@ -270,6 +270,7 @@
     if (phase === "intro") {
       $("fr-ready").classList.toggle("hidden", v.ready);
       $("fr-waiting").classList.toggle("hidden", !v.ready);
+      setAlin($("fr-alin"), v.ready ? "idle" : "crouch");
       return show("s-fruit-ready");
     }
     setMode(motion.mode);
@@ -330,15 +331,20 @@
   function renderReveal(v) {
     lastKey = "";
     const icon = $("r-icon");
+    icon.classList.add("hidden");
+    if (renderReveal.last !== state.view) {
+      const happy = ["jempol", "senang", "tertawa"];
+      setAlin($("r-alin"), v.ok ? happy[Math.floor(Math.random() * happy.length)] : v.mine ? "kaget-lucu" : "bingung");
+    }
     if (v.ok) {
       setEmo(icon, "⭐");
-      icon.className = "r-icon emoji";
+      icon.className = "r-icon emoji hidden";
       $("r-text").textContent = "Pintar! Benar!";
       setEmo($("r-answer"), v.target.emoji, v.target.name);
       if (renderReveal.last !== state.view) buzz([40, 60, 40]);
     } else {
       setEmo(icon, v.mine ? "🙈" : "⏰");
-      icon.className = "r-icon emoji bad";
+      icon.className = "r-icon emoji bad hidden";
       $("r-text").textContent = v.mine ? "Hampir!" : "Waktunya habis";
       $("r-answer").innerHTML = `Jawabannya ${emo(v.target.emoji)} ${escHtml(v.target.name)}`;
     }
@@ -351,9 +357,11 @@
     const top = sorted[0] ? sorted[0].stars : 0;
     setEmo($("e-avatar"), mine.avatar);
     $("e-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    setAlin($("e-alin"), mine.stars === top && top > 0 ? "sorak" : "hati");
     $("e-text").innerHTML = mine.stars === top && top > 0 ? `Bintangmu paling banyak! ${emo("👑")}` : "Hebat! Main lagi yuk!";
     show("s-end");
   }
 
+  alinPreload(["jempol", "senang", "tertawa", "kaget-lucu", "bingung", "idle", "sorak", "hati", "crouch", "kaca-pembesar"]);
   connect();
 })();

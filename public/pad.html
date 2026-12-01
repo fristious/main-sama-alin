@@ -33,7 +33,7 @@
     <div id="me-avatar" class="me-avatar emoji"></div>
     <div id="me-name" class="me-name"></div>
     <p id="lobby-text" class="lead">Sudah masuk! Lihat TV ya</p>
-    <p class="lead">Pilih game:</p>
+    <div class="pick-head"><img class="alin pick-alin" src="alin/menunjuk.webp" alt="" draggable="false"><p class="lead">Pilih game:</p></div>
     <div class="game-picks">
       <button class="game-pick" data-game="tebak-hewan"><span class="emoji">🐾</span><b>Tebak Hewan</b></button>
       <button class="game-pick" data-game="tangkap-buah"><span class="emoji">🍎</span><b>Tangkap Buah</b></button>
@@ -42,7 +42,7 @@
 
   <!-- Bersiap -->
   <section id="s-intro" class="screen center">
-    <div class="intro-emoji emoji">👀</div>
+    <img id="intro-alin" class="alin intro-alin" src="alin/kaca-pembesar.webp" alt="" data-pose="kaca-pembesar" draggable="false">
     <p class="lead big">Lihat TV!</p>
   </section>
 
@@ -54,6 +54,7 @@
 
   <!-- Hasil ronde -->
   <section id="s-reveal" class="screen center">
+    <img id="r-alin" class="alin r-alin" src="alin/jempol.webp" alt="" data-pose="jempol" draggable="false">
     <div id="r-icon" class="r-icon emoji"></div>
     <div id="r-text" class="r-text"></div>
     <div id="r-answer" class="r-answer"></div>
@@ -61,7 +62,7 @@
 
   <!-- Tangkap Buah: izin sensor + kalibrasi -->
   <section id="s-fruit-ready" class="screen center">
-    <div class="fruit-big emoji">🍎</div>
+    <img id="fr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
     <p class="lead big">Tangkap Buah!</p>
     <p id="fr-how" class="lead">Pegang HP seperti biasa, lalu tekan <b>Siap</b>. Miringkan HP ke kiri dan kanan untuk menggerakkan keranjang.</p>
     <button id="fr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
@@ -83,6 +84,7 @@
 
   <!-- Akhir -->
   <section id="s-end" class="screen center">
+    <img id="e-alin" class="alin e-alin" src="alin/sorak.webp" alt="" data-pose="sorak" draggable="false">
     <div id="e-avatar" class="me-avatar emoji"></div>
     <div id="e-stars" class="e-stars"></div>
     <p id="e-text" class="lead"></p>
@@ -94,6 +96,7 @@
 
   <div id="toast" class="toast hidden"></div>
   <script src="emoji.js"></script>
+  <script src="alin.js"></script>
   <script src="pad.js"></script>
 </body>
 </html>

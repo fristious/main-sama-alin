@@ -22,6 +22,20 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 | Uji di HP sungguhan (ROG Phone 3, iPhone 15 Pro) | **Belum** |
 | Uji di TV sungguhan (Mi TV Stick, STB IndiHome, Hisense) | **Belum** |
 
+## Maskot Alin (sprite)
+
+- Sumber: `assets/alin/sprite-sheet.png` (PNG transparan dari pengguna, 1536×1024). Potongan per pose di `assets/alin/cut/*.png`,
+  versi web `public/alin/*.webp` (33 pose, ±390 KB, cache 30 hari).
+- Memotong ulang: `tools/potong_sprite.py` (kotak per pose di `CROPS`, batas digeser ke celah antar sprite, potongan tetangga dibuang;
+  `ERODE=6` untuk frame lari/jalan yang berdempetan) lalu `tools/ekspor_sprite.py`. Dijalankan di container Python + Pillow/SciPy
+  (image lokal `msa-rembg`): `docker run --rm -v ~/main-sama-alin/assets/alin:/w -v ~/main-sama-alin/public:/p -v ~/main-sama-alin/tools:/s msa-rembg python /s/potong_sprite.py`.
+- Frame lari/jalan di lembar hampir sama semua, jadi animasi lari = `run-1` + pantulan (bukan siklus frame).
+- Dipakai di: TV lobi (melambai + balon kata, melompat saat pemain masuk), pembuka Tebak Hewan (kaca pembesar),
+  soal (bingung) / jawaban (senang atau kaget-lucu), kartu siap Tangkap Buah (jongkok → lompat), arena Phaser
+  (Alin berlari bolak-balik di bukit, melompat saat bintang emas tertangkap, bersorak di akhir), layar akhir (sorak + hadiah).
+  HP: lobi (menunjuk), pembuka, hasil ronde (jempol/senang/tertawa, kaget-lucu, bingung), siap buah, akhir (sorak/hati).
+- Helper: `public/alin.js` (`alinImg`, `setAlin(el, pose)`, `alinPreload`).
+
 ## Yang perlu dilanjutkan
 
 1. Uji Tangkap Buah di HP sungguhan:

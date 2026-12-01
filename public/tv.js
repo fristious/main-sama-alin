@@ -102,7 +102,14 @@
   }
 
   function onEvent(e) {
-    if (e.t === "joined") sfx.join();
+    if (e.t === "joined") {
+      sfx.join();
+      // Alin melompat senang menyambut pemain baru
+      const a = $("lobby-alin");
+      setAlin(a, "jump-3");
+      clearTimeout(onEvent.alinT);
+      onEvent.alinT = setTimeout(() => setAlin(a, "melambai"), 1400);
+    }
     else if (e.t === "answered") sfx.answered();
     else if (e.t === "play") {
       if (e.kind === "dengar" && e.sound) {
@@ -151,6 +158,7 @@
         grid.append(s);
       }
       $("lobby-title").textContent = players.length ? `${players.length} pemain siap!` : "Siapa yang ikut main?";
+      $("lobby-bubble").textContent = players.length ? "Yeay! Pilih game di HP ya" : "Halo! Ayo main sama Alin!";
       $("lobby-hint").classList.toggle("hidden", !players.length);
     } else if (phase === "intro") {
       show("intro");
@@ -190,6 +198,7 @@
       }),
     );
     const overlay = $("fruit-overlay");
+    setAlin($("fruit-alin"), phase === "go" ? "jump-3" : "crouch");
     if (phase === "intro") {
       overlay.classList.remove("hidden");
       $("fruit-count").textContent = "";
@@ -257,12 +266,17 @@
       setEmo(subj, v.kind === "dengar" ? "🔊" : v.emoji);
       subj.className = `subject emoji ${v.kind === "dengar" ? "listen" : ""}`;
       $("subject-name").textContent = "";
+      setAlin($("play-alin"), "bingung");
+      $("play-bubble").textContent = v.kind === "dengar" ? "Suara siapa ya?" : "Hewan apa ya?";
       if (isNewQuestion) startTimer(v.askMs);
     } else {
       $("prompt").textContent = v.kind === "dengar" ? "Itu suara…" : "Itu…";
       setEmo(subj, v.emoji);
       subj.className = "subject emoji reveal";
       $("subject-name").textContent = `${v.name}!`;
+      const anyRight = Object.values(v.results || {}).some(Boolean);
+      setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
+      $("play-bubble").textContent = anyRight ? "Yeay, betul!" : "Ups! Coba lagi ya";
       stopTimer();
     }
     lastRound = v.round;
@@ -347,6 +361,7 @@
   show("lobby");
   connect();
   setTimeout(checkSound, 1500);
+  alinPreload(["jump-3", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
   // Unduh Phaser di latar setelah lobi tampil (untuk Tangkap Buah)
   setTimeout(() => window.FruitGame && FruitGame.preload(), 3000);
 })();
