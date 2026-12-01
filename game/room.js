@@ -18,21 +18,21 @@ function newCode() {
 
 const MAX_ROOMS = 20;
 
-export function createRoom(publicUrl) {
+export function createRoom() {
   // Batas ruang (situs terbuka di internet): buang ruang tertua yang TV-nya tidak tersambung.
   if (rooms.size >= MAX_ROOMS) {
     const idle = [...rooms.values()].find((r) => !r.tv) ?? rooms.values().next().value;
     idle.destroy();
   }
-  const room = new Room(newCode(), publicUrl);
+  const room = new Room(newCode());
   rooms.set(room.code, room);
   return room;
 }
 
 class Room {
-  constructor(code, publicUrl) {
+  constructor(code) {
     this.code = code;
-    this.joinUrl = `${publicUrl}/?r=${code}`;
+    this.joinUrl = "";
     this.tv = null;
     this.players = new Map(); // pid -> {pid, name, avatar, color, stars, ws, online}
     this.phase = "lobby";
@@ -42,7 +42,9 @@ class Room {
   }
 
   // ---------- koneksi ----------
-  attachTv(ws) {
+  // baseUrl: alamat untuk HP (QR), mengikuti alamat yang dibuka TV (internet atau rumah).
+  attachTv(ws, baseUrl) {
+    this.joinUrl = `${baseUrl}/?r=${this.code}`;
     if (this.tv && this.tv !== ws) this.tv.close();
     this.tv = ws;
     clearTimeout(this.idleTimer);

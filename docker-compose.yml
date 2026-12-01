@@ -1,4 +1,4 @@
-# Main sama Alin: game keluarga di TV, HP sebagai stik. TV: https://fristious.my.id/main/tv (rumah: http://192.168.1.99:3090/tv), HP: pindai QR di TV.
+# Main sama Alin: game keluarga di TV, HP sebagai stik. TV: https://fristious.my.id/main/tv (internet) atau https://main.fristious.my.id/tv (rumah); QR mengikuti alamat TV.
 services:
   game:
     build: .

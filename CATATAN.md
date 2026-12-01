@@ -6,7 +6,7 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 ## Cara pakai
 
 - **TV (di rumah, disarankan):** buka `https://main.fristious.my.id/tv`. Semua lalu lintas tetap di Wi-Fi rumah (tanpa Cloudflare), tetap HTTPS jadi sensor miring HP jalan. Alternatif dari mana saja: `https://fristious.my.id/main/tv` (lewat internet/Cloudflare, lebih lambat).
-- **TV:** alamat mana pun, QR selalu menunjuk `https://main.fristious.my.id/?r=KODE` (PUBLIC_URL). Muncul logo, kode ruang 4 huruf, dan QR.
+- **TV:** QR mengikuti alamat yang dibuka TV (dibedakan dari header Host, `joinBase()` di `server.js`). Lewat internet (`fristious.my.id/main/tv`), QR menunjuk `https://fristious.my.id/main/?r=KODE` (INTERNET_URL), jadi HP bisa ikut dari mana saja. Lewat rumah (`main.fristious.my.id/tv` atau `192.168.1.99:3090/tv`), QR menunjuk `https://main.fristious.my.id/?r=KODE` (PUBLIC_URL; HTTPS supaya sensor miring jalan). Muncul logo, kode ruang 4 huruf, dan QR.
 - **HP:** pindai QR, atau buka `https://fristious.my.id/main/` lalu masukkan kode. Pilih hewan dan nama (tombol cepat: Alin, Papa, Mama, Tia, Uti, Akung).
 - **Pilih game:** di lobi HP. Remote TV: tombol OK memulai game.
 - **Batas:** maksimal 8 pemain per ruang, 20 ruang. Tidak perlu login myhome.

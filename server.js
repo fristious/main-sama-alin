@@ -13,8 +13,15 @@ import { createRoom, rooms } from "./game/room.js";
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "public");
 const PORT = Number(process.env.PORT ?? 3090);
-// Alamat yang dipakai di kode QR (harus bisa dibuka HP di Wi-Fi rumah).
+// Alamat kode QR mengikuti alamat yang dibuka TV:
+// - lewat internet (https://fristious.my.id/main/tv) -> QR ke INTERNET_URL, HP bisa ikut dari mana saja;
+// - lewat rumah (https://main.fristious.my.id/tv atau http://192.168.1.99:3090/tv) -> QR ke PUBLIC_URL (HTTPS rumah,
+//   supaya sensor miring HP tetap jalan).
+// Caddy meneruskan Host asli, jadi alamat dibedakan dari header Host permintaan TV.
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? `http://${lanIp()}:${PORT}`).replace(/\/$/, "");
+const INTERNET_HOST = process.env.INTERNET_HOST ?? "fristious.my.id";
+const INTERNET_URL = (process.env.INTERNET_URL ?? `https://${INTERNET_HOST}/main`).replace(/\/$/, "");
+const joinBase = (req) => ((req.headers.host ?? "").split(":")[0].toLowerCase() === INTERNET_HOST ? INTERNET_URL : PUBLIC_URL);
 
 function lanIp() {
   for (const list of Object.values(networkInterfaces())) {
@@ -52,7 +59,7 @@ const server = createServer(async (req, res) => {
   if (p === "/tv") return serveFile(res, path.join(PUBLIC, "tv.html"));
   if (p === "/qr.svg") {
     const room = url.searchParams.get("r") ?? "";
-    const svg = await QRCode.toString(`${PUBLIC_URL}/?r=${encodeURIComponent(room)}`, { type: "svg", margin: 1, color: { dark: "#2b2140", light: "#ffffff" } });
+    const svg = await QRCode.toString(`${joinBase(req)}/?r=${encodeURIComponent(room)}`, { type: "svg", margin: 1, color: { dark: "#2b2140", light: "#ffffff" } });
     res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
     return res.end(svg);
   }
@@ -76,8 +83,8 @@ wss.on("connection", (ws, req) => {
   ws.on("pong", () => (ws.isAlive = true));
   if (q.get("role") === "tv") {
     // TV: pakai ruang lama bila kodenya masih ada (TV dimuat ulang), selain itu buat ruang baru.
-    const room = rooms.get((q.get("room") ?? "").toUpperCase()) ?? createRoom(PUBLIC_URL);
-    room.attachTv(ws);
+    const room = rooms.get((q.get("room") ?? "").toUpperCase()) ?? createRoom();
+    room.attachTv(ws, joinBase(req));
   } else {
     const room = rooms.get((q.get("room") ?? "").toUpperCase());
     if (!room) {
@@ -100,4 +107,4 @@ setInterval(() => {
   }
 }, 15000);
 
-server.listen(PORT, () => console.log(`Main sama Alin di ${PUBLIC_URL} (TV: ${PUBLIC_URL}/tv)`));
+server.listen(PORT, () => console.log(`Main sama Alin: QR rumah ${PUBLIC_URL}, QR internet ${INTERNET_URL}`));
