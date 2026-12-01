@@ -39,6 +39,19 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
   HP: lobi (menunjuk), pembuka, hasil ronde (jempol/senang/tertawa, kaget-lucu, bingung), siap buah, akhir (sorak/hati).
 - Helper: `public/alin.js` (`alinImg`, `setAlin(el, pose)`, `alinPreload`).
 
+## Suara Alin
+
+- Rekaman asli dari pengguna: NAS `Main sama Alin/Suara Alin/*.mp3` (salinan di `assets/suara-alin/`, daftar kalimat di
+  `DAFTAR REKAMAN.txt`). Diproses ffmpeg (highpass, potong diam, loudnorm -15 LUFS, AAC 64k mono) ke `public/sounds/alin/*.m4a`:
+  `ffmpeg -i X.mp3 -af "highpass=f=80,silenceremove=...,areverse,silenceremove=...,areverse,loudnorm=I=-15:TP=-1.5:LRA=11,afade=t=in:d=0.015,apad=pad_dur=0.1" -ac 1 -c:a aac -b:a 64k X.m4a`
+- TV (`tv.js`): peta `VOICE` teks balon kata → file; `bubble(el, teks)` menampilkan teks dan memutar suaranya bila teks berubah;
+  satu kanal suara (rekaman baru menghentikan yang lama). Diputar hanya bila suara TV sudah aktif (tekan OK).
+- Urutan khusus: soal "dengar" = Alin bertanya lalu suara hewan 2x; soal "lihat" suara hewan digeser ke detik ke-3;
+  lobi: "Hore, ada teman baru!" saat pemain masuk, "Pilih game" sekali per kunjungan lobi; Tangkap Buah: "Ayo tangkap buahnya!"
+  saat siap, "Siap? Satu, dua, tiga… Ayo!" saat hitung mundur, "Wah, bintang emas!" (maks sekali per 6 dtk); akhir: "Hebat semua!"
+  lalu "Main lagi yuk!". Kuis Pintar: suara TTS jawaban (bila ada) menunggu 2,2 dtk setelah suara Alin.
+- Ganti/tambah rekaman: taruh di folder NAS dengan nama yang sama, proses ulang, lalu build ulang container.
+
 ## Yang perlu dilanjutkan
 
 1. Uji Tangkap Buah di HP sungguhan:

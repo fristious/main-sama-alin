@@ -73,6 +73,66 @@
     catch3: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.06, 0.2, "triangle", 0.25)),
   };
 
+  // ---------- suara Alin: rekaman per balon kata (public/sounds/alin/, sumber assets/suara-alin/) ----------
+  const VOICE = {
+    "Halo! Ayo main sama Alin!": "01-halo",
+    "Yeay! Pilih game di HP ya": "02-pilih-game",
+    "Hewan apa ya?": "03-hewan-apa",
+    "Suara siapa ya?": "04-suara-siapa",
+    "Yeay, betul!": "05-betul",
+    "Ups! Coba lagi ya": "06-ups",
+    "Ayo kita hitung!": "07-ayo-hitung",
+    "Huruf apa ya?": "08-huruf-apa",
+    "Pintar!": "09-pintar",
+    "Hore, ada teman baru!": "10-teman-baru",
+    "Siap? Satu, dua, tiga… Ayo!": "11-siap",
+    "Wah, bintang emas!": "12-bintang",
+    "Hebat semua!": "13-hebat",
+    "Main lagi yuk!": "14-main-lagi",
+    "Ayo tangkap buahnya!": "15-tangkap",
+  };
+  let voiceSrc = null;
+  /** Putar satu rekaman Alin (yang sebelumnya dihentikan supaya tidak bertumpuk). Hasil: durasi detik (0 bila tidak diputar). */
+  async function alinVoice(file) {
+    if (!ctx || !file || ctx.state !== "running") return 0;
+    try {
+      const b = await load(`alin/${file}`);
+      if (voiceSrc) {
+        try {
+          voiceSrc.stop();
+        } catch {}
+      }
+      const s = ctx.createBufferSource();
+      const g = ctx.createGain();
+      s.buffer = b;
+      g.gain.value = 1.1;
+      s.connect(g).connect(ctx.destination);
+      s.start();
+      voiceSrc = s;
+      return b.duration;
+    } catch {
+      return 0;
+    }
+  }
+  /** Isi balon kata; bila teksnya berubah Alin mengucapkannya (voice:false = hanya tulisan). */
+  function bubble(el, text, { voice = true } = {}) {
+    if (el.textContent === text && el.dataset.said) return;
+    el.textContent = text;
+    el.dataset.said = "1";
+    if (voice) alinVoice(VOICE[text]);
+  }
+  let joinHold = 0; // selama "Hore, ada teman baru!" balon lobi tidak diganti
+  let pilihSaid = false; // "Pilih game di HP" cukup diucapkan sekali per kunjungan lobi
+  let starVoiceAt = 0;
+  function lobbyBubble() {
+    if (!state || state.phase !== "lobby" || Date.now() < joinHold) return;
+    const n = state.players.length;
+    const text = n ? "Yeay! Pilih game di HP ya" : "Halo! Ayo main sama Alin!";
+    const voice = !n || !pilihSaid;
+    if (n && voice && $("lobby-bubble").textContent !== text) pilihSaid = true;
+    bubble($("lobby-bubble"), text, { voice });
+  }
+
   // ---------- koneksi ----------
   function connect() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
@@ -107,15 +167,22 @@
       // Alin melompat senang menyambut pemain baru
       const a = $("lobby-alin");
       setAlin(a, "jump-3");
+      joinHold = Date.now() + 2600;
+      bubble($("lobby-bubble"), "Hore, ada teman baru!");
+      setTimeout(lobbyBubble, 2700);
       clearTimeout(onEvent.alinT);
       onEvent.alinT = setTimeout(() => setAlin(a, "melambai"), 1400);
     }
     else if (e.t === "answered") sfx.answered();
     else if (e.t === "play") {
       if (e.kind === "dengar" && e.sound) {
-        playSample(e.sound, { gain: 1.2 });
-        setTimeout(() => state && state.phase === "question" && playSample(e.sound, { gain: 1.2 }), 4200);
-      } else if (e.sound) setTimeout(() => playSample(e.sound, { gain: 0.9, max: 2.5 }), 600);
+        // Alin bertanya dulu ("Suara siapa ya?"), baru suara hewannya (dua kali)
+        alinVoice(VOICE["Suara siapa ya?"]).then((d) => {
+          const t0 = d ? d * 1000 + 300 : 0;
+          setTimeout(() => state && state.phase === "question" && playSample(e.sound, { gain: 1.2 }), t0);
+          setTimeout(() => state && state.phase === "question" && playSample(e.sound, { gain: 1.2 }), t0 + 4200);
+        });
+      } else if (e.sound) setTimeout(() => state && state.phase === "question" && playSample(e.sound, { gain: 0.9, max: 2.5 }), 3000);
       else sfx.tick();
     } else if (e.t === "reveal") {
       sfx.reveal();
@@ -123,6 +190,15 @@
     } else if (e.t === "end") {
       sfx.end();
       confetti(220);
+      // "Hebat semua!" lalu "Main lagi yuk!"
+      const eb = $("end-bubble");
+      eb.textContent = "";
+      delete eb.dataset.said;
+      setTimeout(() => {
+        if (!state || state.phase !== "end") return;
+        bubble(eb, "Hebat semua!");
+        setTimeout(() => state && state.phase === "end" && bubble(eb, "Main lagi yuk!"), 3200);
+      }, 1100);
     }
   }
 
@@ -142,6 +218,7 @@
 
   function render() {
     const { phase, players, view } = state;
+    if (phase !== "lobby") pilihSaid = false;
     const fruitGame = state.gameId === "tangkap-buah" && ["intro", "go", "play"].includes(phase);
     if (!fruitGame && lastPhase === "play" && window.FruitGame) FruitGame.stop();
     if (fruitGame) {
@@ -158,7 +235,7 @@
         grid.append(s);
       }
       $("lobby-title").textContent = players.length ? `${players.length} pemain siap!` : "Siapa yang ikut main?";
-      $("lobby-bubble").textContent = players.length ? "Yeay! Pilih game di HP ya" : "Halo! Ayo main sama Alin!";
+      lobbyBubble();
       $("lobby-hint").classList.toggle("hidden", !players.length);
     } else if (phase === "intro") {
       show("intro");
@@ -187,6 +264,10 @@
       onCatch: (pid, pts) => {
         send({ t: "catch", pid, pts });
         (pts > 1 ? sfx.catch3 : sfx.catch1)();
+        if (pts > 1 && Date.now() - starVoiceAt > 6000) {
+          starVoiceAt = Date.now();
+          setTimeout(() => alinVoice(VOICE["Wah, bintang emas!"]), 250);
+        }
       },
       onReady: () => send({ t: "arena" }),
     });
@@ -203,6 +284,7 @@
     );
     const overlay = $("fruit-overlay");
     setAlin($("fruit-alin"), phase === "go" ? "jump-3" : "crouch");
+    if (phase !== "play") bubble($("fruit-bubble"), phase === "go" ? "Siap? Satu, dua, tiga… Ayo!" : "Ayo tangkap buahnya!");
     if (phase === "intro") {
       overlay.classList.remove("hidden");
       $("fruit-count").textContent = "";
@@ -226,7 +308,7 @@
         let n = 3;
         const step = () => {
           el.innerHTML = `<span>${n > 0 ? n : "Ayo!"}</span>`;
-          n > 0 ? sfx.tick() : sfx.go();
+          if (n <= 0) sfx.go(); // hitungan diucapkan Alin
           if (n-- > 0) setTimeout(step, 900);
         };
         step();
@@ -285,7 +367,9 @@
       $("subject-name").textContent = "";
     }
     if (reveal) {
-      say(v.kind === "hitung" ? `${v.a} tambah ${v.b} sama dengan ${v.answer}` : `${v.answer}. ${v.word}`);
+      // setelah Alin selesai berkata "Pintar!"/"Ups!"
+      const text = v.kind === "hitung" ? `${v.a} tambah ${v.b} sama dengan ${v.answer}` : `${v.answer}. ${v.word}`;
+      setTimeout(() => say(text), 2200);
     }
   }
 
@@ -318,12 +402,12 @@
       renderQuiz(phase, v);
       if (phase === "question") {
         setAlin($("play-alin"), "bingung");
-        $("play-bubble").textContent = v.kind === "hitung" ? "Ayo kita hitung!" : "Huruf apa ya?";
+        bubble($("play-bubble"), v.kind === "hitung" ? "Ayo kita hitung!" : "Huruf apa ya?");
         if (isNewQuestion) startTimer(v.askMs);
       } else {
         const anyRight = Object.values(v.results || {}).some(Boolean);
         setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
-        $("play-bubble").textContent = anyRight ? "Pintar!" : "Ups! Coba lagi ya";
+        bubble($("play-bubble"), anyRight ? "Pintar!" : "Ups! Coba lagi ya");
         stopTimer();
       }
     } else if (phase === "question") {
@@ -332,7 +416,8 @@
       subj.className = `subject emoji ${v.kind === "dengar" ? "listen" : ""}`;
       $("subject-name").textContent = "";
       setAlin($("play-alin"), "bingung");
-      $("play-bubble").textContent = v.kind === "dengar" ? "Suara siapa ya?" : "Hewan apa ya?";
+      // soal "dengar": suaranya diputar bersama suara hewan (lihat onEvent "play")
+      bubble($("play-bubble"), v.kind === "dengar" ? "Suara siapa ya?" : "Hewan apa ya?", { voice: v.kind !== "dengar" });
       if (isNewQuestion) startTimer(v.askMs);
     } else {
       $("prompt").textContent = v.kind === "dengar" ? "Itu suara…" : "Itu…";
@@ -341,7 +426,7 @@
       $("subject-name").textContent = `${v.name}!`;
       const anyRight = Object.values(v.results || {}).some(Boolean);
       setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
-      $("play-bubble").textContent = anyRight ? "Yeay, betul!" : "Ups! Coba lagi ya";
+      bubble($("play-bubble"), anyRight ? "Yeay, betul!" : "Ups! Coba lagi ya");
       stopTimer();
     }
     lastRound = v.round;
@@ -429,6 +514,8 @@
   try {
     speechSynthesis.getVoices(); // daftar suara dimuat bertahap di sebagian browser
   } catch {}
+  // rekaman Alin dimuat di awal (±300 KB) supaya langsung terdengar
+  Object.values(VOICE).forEach((f) => load(`alin/${f}`).catch(() => {}));
   alinPreload(["jump-3", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
   // Unduh Phaser di latar setelah lobi tampil (untuk Tangkap Buah)
   setTimeout(() => window.FruitGame && FruitGame.preload(), 3000);

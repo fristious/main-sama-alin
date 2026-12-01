@@ -595,3 +595,20 @@ html {
   line-height: 1;
   letter-spacing: 0.04em;
 }
+
+/* Balon kata tambahan (suara Alin) */
+.fruit-bubble {
+  display: inline-block;
+  font-size: 1.5rem;
+  margin-bottom: 1.6vh;
+}
+.end-bubble {
+  position: absolute;
+  left: 3vw;
+  bottom: 45vh;
+  font-size: 1.6rem;
+  white-space: nowrap;
+}
+.end-bubble:empty {
+  display: none;
+}
