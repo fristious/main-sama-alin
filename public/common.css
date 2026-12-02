@@ -1,13 +1,14 @@
-/* Main sama Alin: gaya bersama TV dan HP. Ceria, bulat, kontras tinggi, huruf besar. */
+/* Main sama Alin: gaya bersama TV dan HP. Ceria, bulat, kontras tinggi, huruf besar. Latar: dunia es bersalju. */
 @import url("https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap");
 
 :root {
-  --bg: #fff6e9;
-  --bg2: #ffe3c4;
+  --bg: #e6f6ff; /* embun beku */
+  --bg2: #cdeeff; /* biru es */
+  --ice-deep: #9fd8f7; /* biru gletser */
   --ink: #2b2140;
   --muted: #62527a;
   --pop: #ff7a59;
-  --pop-ink: #d9482c; /* oranye untuk teks: kontras >= 3:1 di latar krem */
+  --pop-ink: #d9482c; /* oranye untuk teks: kontras >= 3:1 di latar es */
   --sun: #ffc145;
   --sky: #4fb3ff;
   --leaf: #4fbf73;
@@ -26,7 +27,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: var(--bg2);
   color: var(--ink);
   font-family: var(--font);
   -webkit-tap-highlight-color: transparent;
@@ -34,12 +35,68 @@ body {
 }
 
 body {
-  background:
-    radial-gradient(circle at 12% 18%, rgba(255, 193, 69, 0.35) 0 14%, transparent 15%),
-    radial-gradient(circle at 88% 82%, rgba(79, 179, 255, 0.25) 0 16%, transparent 17%),
-    radial-gradient(circle at 80% 12%, rgba(255, 122, 89, 0.18) 0 9%, transparent 10%),
-    linear-gradient(180deg, var(--bg), var(--bg2));
+  background: transparent; /* latar digambar .ice (tetap di layar) */
   overflow: hidden;
+}
+
+/* ---------- Latar es: gradasi + dua lapis kristal salju turun (jauh pelan, dekat cepat) + tumpukan salju ----------
+   Tetap di layar (position: fixed), jadi tidak pernah terpotong saat halaman digulir. Ubin salju (salju/*.svg)
+   menyambung di keempat sisi; lapisan digeser tepat satu ubin lalu berulang, hanya dengan transform (ringan di TV). */
+.ice {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 45% at 18% 0%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 92% 100%, rgba(255, 255, 255, 0.5), transparent 70%),
+    linear-gradient(180deg, #f2fbff 0%, var(--bg2) 55%, var(--ice-deep) 100%);
+}
+.ice .snow {
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  bottom: 0;
+  will-change: transform;
+}
+.ice .far {
+  top: -260px;
+  background: url("salju/far.svg") repeat;
+  animation: snow-far 34s linear infinite;
+}
+.ice .near {
+  top: -420px;
+  background: url("salju/near.svg") repeat;
+  animation: snow-near 22s linear infinite;
+}
+.ice .bank {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: max(7vh, 46px);
+  background: url("salju/bank.svg") repeat-x left bottom / auto 100%;
+}
+/* turun tepat satu tinggi ubin (lalu berulang mulus) sambil bergoyang pelan ke kiri-kanan */
+@keyframes snow-far {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(10px, 65px, 0); }
+  50% { transform: translate3d(0, 130px, 0); }
+  75% { transform: translate3d(-10px, 195px, 0); }
+  100% { transform: translate3d(0, 260px, 0); }
+}
+@keyframes snow-near {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(18px, 105px, 0); }
+  50% { transform: translate3d(0, 210px, 0); }
+  75% { transform: translate3d(-18px, 315px, 0); }
+  100% { transform: translate3d(0, 420px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ice .snow {
+    animation: none;
+  }
 }
 
 .emoji {
@@ -79,7 +136,7 @@ body {
 .btn.ghost {
   background: #fff;
   color: var(--ink);
-  box-shadow: 0 6px 0 #e3d6c4;
+  box-shadow: 0 6px 0 #b9dcef;
 }
 
 .hidden {

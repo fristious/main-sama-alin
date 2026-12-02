@@ -168,6 +168,13 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
     - Server menyimpan goresan (maks 8000 titik/pemain/ronde) dan meneruskan ke TV; TV/HP yang tersambung ulang
       menggambar ulang dari `view.art`. Titik tunggal (ketukan) digambar sebagai lingkaran.
     - TV: dinding galeri, bingkai kayu per pemain miring ke tengah (`--ry`), kolom 1-4 menurut jumlah pemain.
+14. Latar (2026-12-02, permintaan pengguna): dunia es. `<div class="ice">` di awal `tv.html`/`pad.html`, gaya di
+    `common.css`: gradasi `#f2fbff` → `--bg2 #cdeeff` → `--ice-deep #9fd8f7`, dua lapis kristal salju
+    (`public/salju/far.svg` 240×260, `near.svg` 360×420; ubin menyambung di 4 sisi) turun tepat satu tinggi ubin lalu
+    berulang + bergoyang (hanya `transform`), tumpukan salju `bank.svg` di bawah. `position: fixed` = tidak terpotong
+    saat digulir (yang menggulir di HP adalah viewport/`document.scrollingElement`). Gerak mati bila
+    `prefers-reduced-motion`. Bayangan tombol krem `#e3d6c4` diganti biru es `#b9dcef`. Pola dibuat dengan skrip Python
+    (kristal 6 lengan bercabang, acak tetap) — ubah kepadatan/opasitas langsung di SVG.
 13. Lobi HP mendatar: 10 game dalam 5 kolom × 2 baris (`#s-lobby .game-picks`). Lobi TV hanya deretan ikon game.
     Game baru: kelas di `game/games.js` + daftarkan di `GAMES`, tombol `.game-pick` di `pad.html`, ikon di lobi `tv.html`.
 
