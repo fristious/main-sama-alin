@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   // Jalur dasar (mis. "/alin/" di fristious.my.id, "/" di jaringan rumah): semua alamat relatif terhadapnya.
   const BASE = location.pathname.replace(/[^/]*$/, "");
-  const screens = ["lobby", "intro", "play", "fruit", "race", "end"];
+  const screens = ["lobby", "intro", "play", "fruit", "race", "throw", "blow", "garden", "memory", "dance", "paint", "end"];
   let ws = null;
   let state = null;
   let lastPhase = null;
@@ -75,6 +75,11 @@
     bump: () => [440, 330, 247].forEach((f, i) => tone(f, i * 0.07, 0.16, "sine", 0.22)),
     magic: () => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.05, 0.25, "sine", 0.16)),
     finish: () => [784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.11, 0.5, "triangle", 0.28)),
+    // Lempar Bola: wus (nada turun cepat), meleset (pluk lembut)
+    whoosh: () => [700, 520, 380].forEach((f, i) => tone(f, i * 0.04, 0.1, "sine", 0.08)),
+    miss: () => [392, 330].forEach((f, i) => tone(f, i * 0.08, 0.14, "sine", 0.12)),
+    // Kebun Alin: menanam (pluk naik)
+    plant: () => [330, 494].forEach((f, i) => tone(f, i * 0.06, 0.12, "triangle", 0.14)),
   };
 
   // ---------- suara Alin: rekaman per balon kata (public/sounds/alin/, sumber assets/suara-alin/) ----------
@@ -165,7 +170,16 @@
       render();
     } else if (m.t === "event") onEvent(m.ev);
     else if (m.t === "input") arenaEngine()?.input(m.pid, m.x);
-    else if (m.t === "magic" && window.RaceGame) {
+    else if (m.t === "throw" && window.ThrowGame) {
+      ThrowGame.throwBall(m.pid, m.aim, m.power);
+      sfx.whoosh();
+    } else if (m.t === "ink") paintInk(m);
+    else if (m.t === "clear") paintClear(m.pid);
+    else if (m.t === "tap" && window.DanceGame) {
+      DanceGame.tap(m.pid, m.lane);
+    } else if (m.t === "plant" && window.GardenGame) {
+      if (GardenGame.plant(m.pid, m.seed)) sfx.plant();
+    } else if (m.t === "magic" && window.RaceGame) {
       RaceGame.magic(m.pid);
       sfx.magic();
     }
@@ -184,6 +198,28 @@
       onEvent.alinT = setTimeout(() => setAlin(a, "melambai"), 1400);
     }
     else if (e.t === "answered") sfx.answered();
+    else if (e.t === "flip") {
+      sfx.answered();
+      if (e.sound) setTimeout(() => playSample(e.sound, { gain: 0.8, max: 1.6 }), 250);
+    } else if (e.t === "match") {
+      setTimeout(() => {
+        playSample("sfx/benar", { gain: 0.9 });
+        confetti(50);
+        setAlin($("mem-alin-img"), "senang");
+        bubble($("mem-bubble"), "Yeay, betul!");
+      }, 450);
+    } else if (e.t === "miss") {
+      setTimeout(() => {
+        sfx.miss();
+        setAlin($("mem-alin-img"), "bingung");
+        bubble($("mem-bubble"), "Hmm… belum sama", { voice: false });
+      }, 450);
+    } else if (e.t === "turn") sfx.join();
+    else if (e.t === "theme") sfx.go();
+    else if (e.t === "gallery") {
+      sfx.reveal();
+      confetti(80);
+    }
     else if (e.t === "play") {
       if (e.kind === "dengar" && e.sound) {
         // Alin bertanya dulu ("Suara siapa ya?"), baru suara hewannya (dua kali)
@@ -254,11 +290,17 @@
       $("lobby-hint").classList.toggle("hidden", !players.length);
     } else if (phase === "intro") {
       show("intro");
-      const quiz = state.gameId === "kuis-pintar";
-      $("intro-title").textContent = quiz ? "Kuis Pintar!" : "Tebak Hewan!";
-      $("intro-sub").textContent = quiz ? "Hitung bendanya atau tebak huruf depannya, lalu tekan jawabannya di HP" : "Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP";
-      setAlin($("intro-alin"), quiz ? "menunjuk" : "kaca-pembesar");
+      const intro = INTROS[state.gameId] ?? INTROS["tebak-hewan"];
+      $("intro-title").textContent = intro[0];
+      $("intro-sub").textContent = intro[1];
+      setAlin($("intro-alin"), intro[2]);
       if (lastPhase !== "intro") countdown();
+    } else if (phase === "draw" || phase === "gallery") {
+      show("paint");
+      renderPaint(phase, players, view);
+    } else if (phase === "cards") {
+      show("memory");
+      renderMemory(players, view);
     } else if (phase === "question" || phase === "reveal") {
       show("play");
       renderPlay(phase, players, view);
@@ -271,12 +313,179 @@
   }
 
 
+  // Layar pembuka game tanpa arena: [judul, petunjuk, pose Alin]
+  const INTROS = {
+    "tebak-hewan": ["Tebak Hewan!", "Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP", "kaca-pembesar"],
+    "kuis-pintar": ["Kuis Pintar!", "Hitung bendanya atau tebak huruf depannya, lalu tekan jawabannya di HP", "menunjuk"],
+    "lukis-bersama": ["Lukis Bersama!", "Lihat gambar di TV, lalu gambar dengan jari di HP. Gambarmu muncul di sini!", "menunjuk"],
+    "ingat-kartu": ["Ingat Kartu!", "Bergiliran buka dua kartu di HP. Ingat-ingat hewannya, cari pasangannya!", "kaca-pembesar"],
+  };
+
+  // ---------- Lukis Bersama: bingkai tiap pemain di dinding galeri, goresan digambar saat datang ----------
+  const paint = { round: 0, frames: new Map(), last: new Map() }; // frames: pid -> {el, ctx}
+  function paintFrame(p) {
+    let f = paint.frames.get(p.pid);
+    if (!f) {
+      const el = document.createElement("div");
+      el.className = "pframe";
+      el.innerHTML = `<div class="pframe-wood"><canvas width="640" height="480"></canvas></div><div class="plabel"><span class="pav"></span><b></b><span class="pdone"></span></div>`;
+      const ctx = el.querySelector("canvas").getContext("2d");
+      f = { el, ctx };
+      paint.frames.set(p.pid, f);
+      Paint.redraw(ctx, []);
+    }
+    return f;
+  }
+  function paintInk(m) {
+    const f = paint.frames.get(m.pid);
+    if (!f) return;
+    const prev = m.n ? null : paint.last.get(m.pid) ?? null;
+    paint.last.set(m.pid, Paint.seg(f.ctx, m.c, m.w, m.p, prev));
+  }
+  function paintClear(pid) {
+    const f = paint.frames.get(pid);
+    if (f) Paint.redraw(f.ctx, []);
+    paint.last.delete(pid);
+  }
+  function renderPaint(phase, players, v) {
+    const fresh = paint.round !== v.round;
+    if (fresh) {
+      paint.round = v.round;
+      paint.last.clear();
+    }
+    const wall = $("paint-wall");
+    const n = players.length;
+    const cols = n <= 3 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    const rows = Math.ceil(n / cols);
+    wall.style.setProperty("--fw", `min(${(64 / cols).toFixed(1)}vw, ${((58 / rows - 6) * 4 / 3).toFixed(1)}vh)`);
+    wall.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+    const els = players.map((p, i) => {
+      const f = paintFrame(p);
+      // TV baru tersambung / ronde baru: gambar ulang dari keadaan server
+      if (fresh || !f.el.isConnected) Paint.redraw(f.ctx, v.art[p.pid] || []);
+      f.el.style.setProperty("--c", p.color);
+      f.el.style.setProperty("--ry", `${((i % cols) - (cols - 1) / 2) * -9}deg`);
+      f.el.querySelector(".pav").innerHTML = emo(p.avatar);
+      f.el.querySelector("b").textContent = p.name;
+      f.el.querySelector(".pdone").innerHTML = v.done.includes(p.pid) ? emo("✅") : "";
+      return f.el;
+    });
+    wall.replaceChildren(...els);
+    wall.classList.toggle("show", phase === "gallery");
+    $("paint-round").textContent = `Gambar ${v.round} / ${v.rounds}`;
+    setEmo($("paint-emoji"), v.emoji);
+    $("paint-word").textContent = phase === "gallery" ? "Pameran!" : `Gambar ${v.word.toLowerCase()}!`;
+    const bar = $("paint-timer");
+    if (phase === "draw" && (fresh || bar.dataset.round !== String(v.round))) {
+      bar.dataset.round = String(v.round);
+      bar.style.transition = "none";
+      bar.style.transform = `scaleX(${v.endsIn / v.drawMs})`;
+      bar.offsetWidth;
+      bar.style.transition = `transform ${v.endsIn}ms linear`;
+      bar.style.transform = "scaleX(0)";
+    } else if (phase === "gallery") {
+      bar.style.transition = "none";
+      bar.style.transform = "scaleX(0)";
+    }
+    setAlin($("paint-alin-img"), phase === "gallery" ? "kagum" : "menunjuk");
+    bubble($("paint-bubble"), phase === "gallery" ? "Wah, bagus semua!" : "Ayo menggambar!", { voice: false });
+  }
+
+  // ---------- Ingat Kartu: meja kartu (CSS 3D), kartu berbalik saat dibuka ----------
+  let memTurnShown = null;
+  function renderMemory(players, v) {
+    const grid = $("mem-grid");
+    grid.style.setProperty("--cols", v.cols);
+    grid.classList.toggle("five", v.cols === 5);
+    // kartu dibuat sekali per game, lalu hanya kelasnya yang berubah (supaya animasi balik berjalan)
+    if (grid.children.length !== v.cards.length) {
+      grid.replaceChildren(
+        ...v.cards.map((_, i) => {
+          const c = document.createElement("div");
+          c.className = "mcard";
+          c.style.setProperty("--i", String(i));
+          c.innerHTML = `<div class="mface back"><span class="mnum">${i + 1}</span></div><div class="mface front"></div>`;
+          return c;
+        }),
+      );
+    }
+    const color = (pid) => players.find((p) => p.pid === pid)?.color ?? "#ffc145";
+    v.cards.forEach((c, i) => {
+      const el = /** @type {HTMLElement} */ (grid.children[i]);
+      const front = /** @type {HTMLElement} */ (el.querySelector(".front"));
+      if (c.face && front.dataset.face !== c.face) {
+        front.dataset.face = c.face;
+        front.innerHTML = emo(c.face);
+      }
+      // balik kartu: memipih lalu melebar lagi (scaleX), tanpa 3D bertingkat yang gagal digambar di sebagian browser
+      if (el.classList.contains("up") !== !!c.face) {
+        el.classList.remove("flip");
+        el.offsetWidth;
+        el.classList.add("flip");
+      }
+      el.classList.toggle("up", !!c.face);
+      el.classList.toggle("open", c.open);
+      el.classList.toggle("done", !!c.by);
+      if (c.by) el.style.setProperty("--c", color(c.by));
+    });
+    const turn = players.find((p) => p.pid === v.turn);
+    $("mem-turn").innerHTML = turn ? `${emo(turn.avatar)} Giliran <b></b>` : "";
+    if (turn) $("mem-turn").querySelector("b").textContent = turn.name;
+    $("mem-turn").style.setProperty("--c", turn?.color ?? "#fff");
+    $("mem-found").innerHTML = `${emo("🃏")} ${v.found}/${v.pairs}`;
+    // bilah waktu giliran: diulang setiap kali sisa waktunya bertambah (giliran baru / kartu pertama dibuka)
+    const bar = $("mem-timer");
+    const key = `${v.turn}:${Math.round((Date.now() + v.turnLeft) / 500)}`;
+    if (v.locked) {
+      const cur = getComputedStyle(bar).transform;
+      bar.style.transition = "none";
+      bar.style.transform = cur === "none" ? "scaleX(1)" : cur;
+      bar.dataset.key = "";
+    } else if (bar.dataset.key !== key) {
+      bar.dataset.key = key;
+      bar.style.transition = "none";
+      bar.style.transform = `scaleX(${v.turnLeft / v.turnMs})`;
+      bar.offsetWidth;
+      bar.style.transition = `transform ${v.turnLeft}ms linear`;
+      bar.style.transform = "scaleX(0)";
+    }
+    $("mem-players").replaceChildren(
+      ...players.map((p) => {
+        const d = pcard(p, `<div class="stars">${emo("⭐")} ${p.stars}</div>`);
+        if (p.pid === v.turn) d.classList.add("turn");
+        return d;
+      }),
+    );
+    if (v.turn !== memTurnShown) {
+      memTurnShown = v.turn;
+      if (turn) {
+        const b = $("mem-banner");
+        b.innerHTML = `${emo(turn.avatar)}<span>Giliran <b></b>!</span>`;
+        b.querySelector("b").textContent = turn.name;
+        b.style.setProperty("--c", turn.color);
+        b.classList.remove("hidden");
+        b.classList.remove("show");
+        b.offsetWidth;
+        b.classList.add("show");
+        clearTimeout(renderMemory.t);
+        renderMemory.t = setTimeout(() => b.classList.add("hidden"), 1600);
+      }
+      setAlin($("mem-alin-img"), "menunjuk");
+      bubble($("mem-bubble"), "Ayo cari pasangannya!", { voice: false });
+    }
+  }
+  renderMemory.t = 0;
+
   // ---------- arena Phaser: Tangkap Buah ("fruit") dan Balap Putri ("race") ----------
-  const ARENAS = { "tangkap-buah": "fruit", "balap-putri": "race" };
-  const ENGINES = { fruit: () => window.FruitGame, race: () => window.RaceGame };
+  const ARENAS = { "tangkap-buah": "fruit", "balap-putri": "race", "lempar-bola": "throw", "tiup-gelembung": "blow", "kebun-alin": "garden", "joget-alin": "dance" };
+  const ENGINES = { fruit: () => window.FruitGame, race: () => window.RaceGame, throw: () => window.ThrowGame, blow: () => window.BlowGame, garden: () => window.GardenGame, dance: () => window.DanceGame };
   const ARENA_TEXT = {
     fruit: { intro: "Ayo tangkap buahnya!", playing: (left) => `Sisa ${left} detik` },
     race: { intro: "Ayo balapan ke istana!", playing: () => "Menuju istana" },
+    throw: { intro: "Ayo lempar bolanya!", playing: (left) => `Sisa ${left} detik` },
+    blow: { intro: "Ayo tiup gelembungnya!", playing: (left) => `Sisa ${left} detik` },
+    garden: { intro: "Ayo berkebun bersama!", playing: (left) => `Sisa ${left} detik` },
+    dance: { intro: "Ayo joget sama Alin!", playing: () => "Joget!" },
   };
   let lastArena = null;
   let arenaTimer = 0;
@@ -290,19 +499,26 @@
     engine.mount($k("stage"), players, {
       onCatch: (pid, pts) => {
         send({ t: "catch", pid, pts });
-        (pts > 1 ? sfx.catch3 : sfx.catch1)();
-        if (pts > 1 && Date.now() - starVoiceAt > 6000) {
+        if (kind !== "dance") (pts > 1 ? sfx.catch3 : sfx.catch1)();
+        if (pts >= 3 && Date.now() - starVoiceAt > 6000) {
           starVoiceAt = Date.now();
           setTimeout(() => alinVoice(VOICE["Wah, bintang emas!"]), 250);
         }
       },
-      onBump: () => sfx.bump(),
+      onBump: () => (kind === "throw" ? sfx.miss() : sfx.bump()),
       onFinish: (pid, place) => {
         send({ t: "finished", pid, place });
         sfx.finish();
         if (place === 1) confetti(80);
       },
       onAllDone: () => send({ t: "race-done" }),
+      onSongEnd: () => send({ t: "song-done" }),
+      audio: ctx,
+      onFull: () => {
+        send({ t: "garden-full" });
+        sfx.end();
+        confetti(160);
+      },
       onReady: () => send({ t: "arena" }),
     });
     engine.setPlayers(players);
@@ -356,8 +572,8 @@
         clearInterval(arenaTimer);
         const tickTime = () => {
           const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-          $k("time").innerHTML = kind === "race" ? `${emo("🏰")} ${ARENA_TEXT.race.playing()}` : ARENA_TEXT.fruit.playing(left);
-          if (kind === "fruit" && left <= 5 && left > 0) sfx.tick();
+          $k("time").innerHTML = kind === "race" ? `${emo("🏰")} ${ARENA_TEXT.race.playing()}` : kind === "dance" ? `${emo("🎵")} ${ARENA_TEXT.dance.playing()}` : ARENA_TEXT[kind].playing(left);
+          if (kind !== "race" && kind !== "dance" && left <= 5 && left > 0) sfx.tick();
           if (left <= 0) clearInterval(arenaTimer);
         };
         tickTime();

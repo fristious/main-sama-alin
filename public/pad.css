@@ -564,6 +564,575 @@ body {
   }
 }
 
+/* ---------- Lempar Bola: bidang tarik (rumput) dengan bola di bawah ---------- */
+.throw-play.active {
+  flex-direction: column;
+  gap: 2vh;
+}
+.throw-pad {
+  position: relative;
+  width: 100%;
+  height: 60vh;
+  border-radius: 28px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    repeating-linear-gradient(180deg, #8fd06c 0 14%, #86c864 14% 28%),
+    #8fd06c;
+  box-shadow: inset 0 -10px 0 rgba(43, 33, 64, 0.12), 0 7px 0 #e3d6c4;
+}
+.throw-pad.off {
+  filter: saturate(0.6);
+}
+.throw-ball {
+  --c: #ff7a59;
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  width: min(26vh, 22vw);
+  aspect-ratio: 1;
+  margin-left: calc(min(26vh, 22vw) / -2);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85) 0 12%, transparent 13%),
+    radial-gradient(circle at 40% 38%, #fff 0, var(--c) 45%, color-mix(in srgb, var(--c) 70%, #2b2140) 100%);
+  box-shadow: 0 10px 0 rgba(43, 33, 64, 0.18);
+  pointer-events: none;
+}
+.throw-ball.fly {
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.35s;
+  transform: translate(var(--fx, 0), -48vh) scale(0.25);
+  opacity: 0;
+}
+.throw-ball.new {
+  animation: pop-in 0.25s ease-out;
+}
+.throw-arrow {
+  --len: 40%;
+  --rot: 0rad;
+  --hue: 120;
+  position: absolute;
+  left: 50%;
+  bottom: calc(7% + min(13vh, 11vw));
+  width: 0;
+  height: var(--len);
+  transform: rotate(var(--rot));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.throw-arrow::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 22px;
+  bottom: 0;
+  width: 18px;
+  border-radius: 9px;
+  background: hsl(var(--hue) 75% 50%);
+  box-shadow: 0 0 0 4px #fff;
+}
+.throw-arrow i {
+  position: absolute;
+  left: -26px;
+  top: -6px;
+  border: 26px solid transparent;
+  border-top: 0;
+  border-bottom: 40px solid hsl(var(--hue) 75% 50%);
+  filter: drop-shadow(0 -3px 0 #fff);
+}
+.throw-hint {
+  position: absolute;
+  top: 5%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(43, 33, 64, 0.45);
+  pointer-events: none;
+}
+.throw-hint.nudge {
+  animation: wiggle 0.5s;
+}
+.tp-side {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (orientation: landscape) {
+  .throw-play.active {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 3vw;
+  }
+  .throw-pad {
+    flex: 1;
+    height: auto;
+  }
+  .tp-side {
+    flex-direction: column;
+    justify-content: center;
+    width: 22vw;
+  }
+}
+
+/* ---------- Tiup Gelembung: gelembung besar yang membesar mengikuti tiupan ---------- */
+.blow-play.active {
+  flex-direction: column;
+  gap: 2vh;
+}
+.blow-pad {
+  position: relative;
+  width: 100%;
+  height: 60vh;
+  border-radius: 28px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #8ecbff, #fdf1ff 70%, #9bd77a 70%);
+  box-shadow: 0 7px 0 #e3d6c4;
+}
+.blow-bubble {
+  --lv: 0;
+  width: min(42vh, 30vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(calc(0.45 + var(--lv) * 0.55));
+  background:
+    radial-gradient(ellipse 22% 12% at 32% 28%, rgba(255, 255, 255, 0.95) 60%, transparent 100%),
+    radial-gradient(circle, rgba(190, 225, 255, 0.08) 55%, rgba(190, 225, 255, 0.35) 85%, rgba(255, 255, 255, 0.85) 100%);
+  box-shadow: inset 0 0 0 6px rgba(177, 151, 252, 0.35), inset 6px -6px 0 6px rgba(255, 143, 171, 0.25);
+  transition: transform 0.08s linear;
+}
+.blow-bubble > .emoji {
+  width: 42%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.blow-bubble .emo {
+  width: 100%;
+  height: auto;
+  opacity: 0.9;
+}
+.blow-pad.hold .blow-bubble {
+  outline: 6px dashed rgba(255, 255, 255, 0.8);
+  outline-offset: 10px;
+}
+
+@media (orientation: landscape) {
+  .blow-play.active {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 3vw;
+  }
+  .blow-pad {
+    flex: 1;
+    height: auto;
+  }
+}
+
+/* ---------- Kebun Alin: penyiram besar (goyang / tekan-tahan) + tombol benih ---------- */
+.garden-play.active {
+  flex-direction: column;
+  gap: 2vh;
+}
+.garden-pad {
+  position: relative;
+  width: 100%;
+  height: 56vh;
+  border-radius: 28px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #8ecbff, #fff4e0 62%, #8a5a32 62%);
+  box-shadow: 0 7px 0 #e3d6c4;
+}
+.garden-can {
+  --lv: 0;
+  position: relative;
+  width: min(44vh, 34vw);
+  transform: rotate(calc(var(--lv) * -35deg));
+  transform-origin: 70% 60%;
+  transition: transform 0.1s linear;
+}
+.can-svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 6px 0 rgba(43, 33, 64, 0.15));
+}
+.garden-can i {
+  position: absolute;
+  left: 2%;
+  top: 30%;
+  width: 4%;
+  aspect-ratio: 0.7;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #4fb3ff;
+  opacity: 0;
+}
+.garden-can.watering i {
+  animation: drip 0.5s linear infinite;
+}
+.garden-can.watering i:nth-of-type(2) {
+  animation-delay: 0.17s;
+  left: 6%;
+}
+.garden-can.watering i:nth-of-type(3) {
+  animation-delay: 0.34s;
+  left: -2%;
+}
+@keyframes drip {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(18vh); opacity: 0; }
+}
+.garden-sub {
+  position: absolute;
+  bottom: 4%;
+  margin: 0;
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(43, 33, 64, 0.45);
+  pointer-events: none;
+}
+.gp-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.seeds {
+  display: flex;
+  gap: 10px;
+}
+.seed-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 6px 0 #e3d6c4;
+  padding: 8px 14px;
+}
+.seed-btn .emo {
+  width: 3.4rem;
+  height: auto;
+}
+.seed-btn:active {
+  transform: translateY(4px);
+}
+.seed-btn:disabled {
+  opacity: 0.5;
+}
+.seed-btn.sown {
+  animation: pop-in 0.3s ease-out;
+}
+
+@media (orientation: landscape) {
+  .garden-play.active {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 3vw;
+  }
+  .garden-pad {
+    flex: 1;
+    height: auto;
+  }
+  .gp-side {
+    flex-direction: column;
+    justify-content: center;
+    width: 24vw;
+  }
+  .seeds {
+    flex-direction: column;
+  }
+  .seed-btn .emo {
+    width: min(14vh, 4rem);
+  }
+}
+
+/* ---------- Ingat Kartu ---------- */
+.cards-play.active {
+  flex-direction: column;
+  gap: 2vh;
+}
+.mc-grid {
+  --cols: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 8px;
+  width: 100%;
+  transition: opacity 0.2s;
+}
+.mc-grid.off {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.mc {
+  appearance: none;
+  border: 4px solid #fff;
+  border-radius: 14px;
+  aspect-ratio: 1.15;
+  background: repeating-linear-gradient(45deg, #ff9f7f 0 10px, #ff7a59 10px 20px);
+  box-shadow: 0 5px 0 #e3d6c4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.25s;
+}
+.mc .mnum {
+  font: 800 1.3rem var(--font);
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(43, 33, 64, 0.4);
+}
+.mc.up {
+  background: #fff;
+  transform: rotateY(360deg);
+}
+.mc.done {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 20%, #fff);
+}
+.mc.pending {
+  opacity: 0.6;
+}
+.mc .emo {
+  width: 70%;
+  height: auto;
+}
+.mc-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mc-side .me-avatar .emo {
+  width: 3.4rem;
+}
+
+@media (orientation: landscape) {
+  .cards-play.active {
+    flex-direction: row;
+    align-items: center;
+    gap: 3vw;
+  }
+  .mc-grid {
+    flex: 1;
+    max-height: 92vh;
+  }
+  .mc {
+    aspect-ratio: auto;
+    height: calc((88vh - 3 * 8px) / 4);
+  }
+  .mc-side {
+    flex-direction: column;
+    width: 24vw;
+    text-align: center;
+  }
+}
+
+/* ---------- Joget Alin: tiga tombol warna besar ---------- */
+.dance-play.active {
+  flex-direction: column;
+  gap: 2vh;
+}
+.drums {
+  display: flex;
+  gap: 4vw;
+  justify-content: center;
+  width: 100%;
+}
+.drum {
+  appearance: none;
+  border: 6px solid #fff;
+  width: min(28vw, 62vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 70%, #2b2140) 100%);
+  box-shadow: 0 10px 0 color-mix(in srgb, var(--c) 60%, #2b2140);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.drum.hit {
+  animation: drum-hit 0.18s ease-out;
+}
+.drum.off {
+  opacity: 0.5;
+}
+@keyframes drum-hit {
+  0% { transform: translateY(8px) scale(0.94); box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 60%, #2b2140); }
+  100% { transform: none; }
+}
+.dp-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (orientation: landscape) {
+  .dance-play.active {
+    flex-direction: row;
+    align-items: center;
+    gap: 2vw;
+  }
+  .drums {
+    flex: 1;
+  }
+  .drum {
+    width: min(24vw, 64vh);
+  }
+  .dp-side {
+    flex-direction: column;
+    width: 14vw;
+  }
+}
+
+/* ---------- Lukis Bersama ---------- */
+.paint-play.active {
+  flex-direction: column;
+  gap: 1.5vh;
+}
+.pp-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 60vh;
+}
+#pp-canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 0 0 5px #c58a52, 0 7px 0 5px #8a5a32;
+  touch-action: none;
+  display: block;
+}
+.pp-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: rgba(255, 246, 233, 0.82);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1.3rem;
+  font-weight: 800;
+  text-align: center;
+}
+.pp-cover .emo {
+  width: 4rem;
+  height: auto;
+}
+.pp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.pp-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.3rem;
+}
+.pp-theme .emo {
+  width: 2.6rem;
+  height: auto;
+}
+.pp-colors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.pp-color {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: var(--c);
+  box-shadow: 0 0 0 2px #e3d6c4;
+  padding: 0;
+}
+.pp-color.sel {
+  box-shadow: 0 0 0 4px var(--ink);
+  transform: scale(1.12);
+}
+.pp-sizes {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pp-size {
+  appearance: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 4px 0 #e3d6c4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.pp-size::after {
+  content: "";
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--ink);
+}
+.pp-size.sel {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.pp-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (orientation: landscape) {
+  .paint-play.active {
+    flex-direction: row;
+    align-items: center;
+    gap: 3vw;
+  }
+  .pp-canvas-wrap {
+    width: auto;
+    height: 88vh;
+    max-height: none;
+  }
+  .pp-tools {
+    flex: 1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 1.6vh;
+  }
+  .pp-color {
+    width: min(9vh, 40px);
+    height: min(9vh, 40px);
+  }
+}
+
 /* ---------- Stik selalu mendatar ---------- */
 /* HP tegak (layar sentuh): minta diputar. Android biasanya sudah terkunci mendatar setelah ketukan pertama. */
 .rotate-overlay {
@@ -673,10 +1242,10 @@ body {
     align-self: start;
   }
 
-  /* lobi: aku di kiri, pilih game di kanan (2 x 2) */
+  /* lobi: aku di kiri, pilih game di kanan (5 kolom x 2 baris, muat tanpa digulir) */
   #s-lobby.active {
     display: grid;
-    grid-template-columns: 1fr 1.5fr;
+    grid-template-columns: 1fr 3fr;
     grid-template-rows: 1fr auto auto 1fr;
     column-gap: 4vw;
     row-gap: 1.5vh;
@@ -699,17 +1268,21 @@ body {
   #s-lobby .game-picks {
     grid-area: 2 / 2 / 5 / 3;
     align-self: start;
-    gap: 10px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
   }
   .pick-alin {
     height: 16vh;
   }
   .game-pick {
-    padding: 1.6vh 8px;
+    padding: 1.4vh 4px;
     gap: 2px;
+    border-radius: 20px;
+    font-size: min(0.92rem, 4.2vh);
+    line-height: 1.1;
   }
   .game-pick .emoji {
-    font-size: min(3.6rem, 11vh);
+    font-size: min(3rem, 10vh);
   }
 
   /* soal: empat pilihan sebaris */

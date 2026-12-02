@@ -372,6 +372,214 @@ html {
   background: linear-gradient(180deg, #8fd3ff, #dff4ff 70%, #8fd16a 70%);
 }
 
+.dance-stage {
+  background: #2b1f4f;
+}
+
+.blow-stage {
+  background: #9bd77a;
+}
+
+.throw-stage {
+  background: #8fd06c;
+}
+
+/* ---------- Ingat Kartu: meja kartu miring (CSS 3D, hanya transform) ---------- */
+#memory {
+  flex-direction: column;
+  position: relative;
+}
+.mem-turn {
+  box-shadow: var(--shadow), inset 0 -6px 0 var(--c, #fff);
+}
+.mem-turn .emo {
+  height: 2.4rem;
+  vertical-align: -0.5rem;
+}
+.mem-timer {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--leaf), var(--sun));
+  border-radius: 999px;
+  transform-origin: left;
+}
+.mem-table {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1600px;
+  perspective-origin: 50% 0%;
+  padding-left: 12vw; /* ruang Alin di kiri */
+}
+.mem-grid {
+  --cols: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 1.6vh 1.2vw;
+  padding: 2.4vh 2vw;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #7bc96f, #5fb35a);
+  box-shadow: 0 2.4vh 0 #3f8a3d, 0 4vh 6vh rgba(43, 33, 64, 0.25);
+  transform: rotateX(24deg);
+}
+.mcard {
+  position: relative;
+  width: min(12.5vh, 9vw);
+  height: min(15vh, 11vw);
+  transition: transform 0.3s ease-out;
+}
+.mem-grid.five .mcard {
+  height: min(12.5vh, 9vw);
+  width: min(10.5vh, 7.6vw);
+}
+.mcard.flip {
+  animation: mflip 0.38s ease-out;
+}
+@keyframes mflip {
+  0% { transform: scaleX(0.05); }
+  100% { transform: scaleX(1); }
+}
+.mcard.open {
+  transform: translateY(-1.6vh) scale(1.08);
+}
+.mface {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0.8vh 0 rgba(43, 33, 64, 0.25);
+}
+.mcard.up .mface.back,
+.mcard:not(.up) .mface.front {
+  display: none;
+}
+.mface.back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.35) 0 22%, transparent 23%),
+    repeating-linear-gradient(45deg, #ff9f7f 0 12px, #ff7a59 12px 24px);
+  border: 5px solid #fff;
+}
+.mnum {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(43, 33, 64, 0.4);
+}
+.mface.front {
+  background: #fff;
+  border: 5px solid #fff;
+}
+.mface.front .emo {
+  width: 72%;
+  height: auto;
+}
+.mcard.done .mface.front {
+  border-color: var(--c, #ffc145);
+  background: color-mix(in srgb, var(--c, #ffc145) 18%, #fff);
+}
+.mem-alin {
+  bottom: 22vh;
+}
+.players-row .pcard.turn {
+  transform: translateY(-1.2vh) scale(1.08);
+  box-shadow: var(--shadow), 0 0 0 6px var(--c);
+}
+.mem-banner {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  display: flex;
+  align-items: center;
+  gap: 1.5vw;
+  padding: 2vh 3vw;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--shadow), inset 0 -10px 0 var(--c, #ffc145);
+  font-size: 4rem;
+  font-weight: 800;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.mem-banner .emo {
+  height: 6rem;
+}
+.mem-banner.show {
+  animation: pop-in 0.45s ease-out;
+}
+
+/* ---------- Lukis Bersama: dinding galeri melengkung (bingkai miring ke tengah), lurus saat pameran ---------- */
+#paint {
+  flex-direction: column;
+  position: relative;
+}
+.paint-theme {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  margin: 1.5vh 0;
+  padding: 0.6vh 2.4vw;
+  font-size: 3rem;
+  font-weight: 800;
+}
+.paint-theme .emo {
+  height: 4.6rem;
+}
+.paint-wall {
+  --fw: 30vw;
+  flex: 1;
+  display: grid;
+  gap: 2vh 2vw;
+  justify-content: center;
+  align-content: center;
+  perspective: 1600px;
+  padding-left: 18vw; /* ruang Alin */
+}
+.pframe {
+  width: var(--fw);
+  transform: rotateY(var(--ry, 0deg));
+  transition: transform 0.8s ease;
+}
+.pframe-wood {
+  padding: 0.9vh;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #c58a52, #8a5a32);
+  box-shadow: 0 1.2vh 2.4vh rgba(43, 33, 64, 0.3), inset 0 0 0 4px var(--c);
+}
+.pframe canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #fff;
+}
+.plabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5vw;
+  margin-top: 0.6vh;
+  font-size: 1.4rem;
+}
+.plabel .emo {
+  height: 2.2rem;
+}
+.paint-wall.show .pframe {
+  transform: none;
+  animation: pframe-shine 1.2s ease-out;
+}
+@keyframes pframe-shine {
+  0% { filter: brightness(1); }
+  40% { filter: brightness(1.25); }
+  100% { filter: brightness(1); }
+}
+.paint-alin {
+  bottom: 14vh;
+}
+
 .race-stage {
   background: #93d46f;
 }

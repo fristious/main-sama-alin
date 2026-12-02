@@ -247,7 +247,7 @@ class TangkapBuah {
     }
     if (m.t !== "catch" || this.room.phase !== "play") return;
     const p = this.room.players.get(m.pid);
-    const pts = m.pts === 3 ? 3 : 1;
+    const pts = [1, 2, 3].includes(m.pts) ? m.pts : 1;
     if (!p) return;
     p.stars += pts;
     this.room.padEvent(p, { t: "caught", pts });
@@ -434,3 +434,415 @@ class KuisPintar extends TebakHewan {
 }
 
 GAMES[KuisPintar.info.id] = KuisPintar;
+
+// ---------------------------------------------------------------------------------------------
+// Lempar Bola: tiap pemain melempar bola ke ember berisi hewan di lapangan pseudo-3D (Phaser di TV). Di HP: tarik jari ke
+// atas dari bola lalu lepas (arah = ke mana jari ditarik, kekuatan = seberapa jauh). TV menerbangkan bola, membantu
+// membidik, dan melapor kena ("catch": ember dekat +1, ember jauh +2, bintang emas +3). Alur sama dengan Tangkap Buah.
+class LemparBola extends TangkapBuah {
+  static info = { id: "lempar-bola", title: "Lempar Bola", emoji: "⚽", desc: "Tarik bola ke atas dan lepas, masukkan ke ember!" };
+  static PLAY_MS = 60000;
+  static THROW_GAP_MS = 400; // jeda minimum antar lemparan per pemain
+
+  constructor(room) {
+    super(room);
+    this.lastThrow = new Map();
+  }
+
+  onPad(p, m) {
+    if (m.t !== "throw") return super.onPad(p, m);
+    if (this.room.phase !== "play") return;
+    const now = Date.now();
+    if (now - (this.lastThrow.get(p.pid) ?? 0) < LemparBola.THROW_GAP_MS) return;
+    this.lastThrow.set(p.pid, now);
+    const aim = Math.max(-1, Math.min(1, Number(m.aim) || 0));
+    const power = Math.max(0, Math.min(1, Number(m.power) || 0));
+    this.room.sendTv({ t: "throw", pid: p.pid, aim, power });
+  }
+}
+
+GAMES[LemparBola.info.id] = LemparBola;
+
+// ---------------------------------------------------------------------------------------------
+// Tiup Gelembung: tiap pemain meniup ke mikrofon HP (atau menekan-tahan tombol bila mikrofon tidak bisa dipakai);
+// kerasnya tiupan 0..1 dikirim sebagai "move" (sama dengan Tangkap Buah) dan diteruskan ke TV. TV membesarkan gelembung di
+// tongkat tiap pemain dan melapor gelembung yang lepas ("catch": biasa +1, emas +3). Alur sama dengan Tangkap Buah.
+class TiupGelembung extends TangkapBuah {
+  static info = { id: "tiup-gelembung", title: "Tiup Gelembung", emoji: "🫧", desc: "Tiup ke HP, buat gelembung sebanyak-banyaknya!" };
+  static PLAY_MS = 45000; // meniup terus melelahkan: lebih pendek dari game lain
+}
+
+GAMES[TiupGelembung.info.id] = TiupGelembung;
+
+// ---------------------------------------------------------------------------------------------
+// Kebun Alin (main bersama): pemain menanam benih (tombol di HP -> "plant") dan menyiram dengan menggoyang HP atau
+// menekan-tahan penyiram (kerasnya siraman 0..1 sebagai "move", sama dengan Tangkap Buah). TV menumbuhkan tanaman dan
+// melapor tanaman mekar ("catch" +1 untuk penanamnya) serta kebun penuh ("garden-full": semua dapat bonus, selesai 5 dtk
+// kemudian). Alur sama dengan Tangkap Buah.
+class KebunAlin extends TangkapBuah {
+  static info = { id: "kebun-alin", title: "Kebun Alin", emoji: "🌻", desc: "Tanam benih dan goyang HP untuk menyiram, isi kebun bersama!" };
+  static PLAY_MS = 60000;
+  static SEEDS = ["matahari", "tulip", "stroberi"];
+  static FULL_BONUS = 2;
+  static PLANT_GAP_MS = 350;
+
+  constructor(room) {
+    super(room);
+    this.lastPlant = new Map();
+    this.full = false;
+  }
+
+  onPad(p, m) {
+    if (m.t !== "plant") return super.onPad(p, m);
+    if (this.room.phase !== "play") return;
+    const now = Date.now();
+    if (now - (this.lastPlant.get(p.pid) ?? 0) < KebunAlin.PLANT_GAP_MS) return;
+    this.lastPlant.set(p.pid, now);
+    this.room.sendTv({ t: "plant", pid: p.pid, seed: KebunAlin.SEEDS.includes(m.seed) ? m.seed : null });
+  }
+
+  onTv(m) {
+    if (m.t === "garden-full" && this.room.phase === "play" && !this.full) {
+      this.full = true;
+      for (const p of this.room.players.values()) {
+        p.stars += KebunAlin.FULL_BONUS;
+        this.room.padEvent(p, { t: "garden-full" });
+      }
+      this.room.broadcast();
+      this.stop(); // batalkan batas waktu; pelangi dinikmati sebentar lalu selesai
+      this.later(5000, () => this.finish());
+      return;
+    }
+    super.onTv(m);
+  }
+
+  tvView() {
+    return { ...super.tvView(), full: this.full };
+  }
+
+  /** @returns {object | null} */
+  padView(p) {
+    return { ...super.padView(p), full: this.full };
+  }
+}
+
+GAMES[KebunAlin.info.id] = KebunAlin;
+
+// ---------------------------------------------------------------------------------------------
+// Ingat Kartu: kartu hewan berpasangan di meja (TV, CSS 3D). Bergiliran: pemain yang dapat giliran membuka 2 kartu dari
+// HP-nya. Sama = +1 dan main lagi; beda = kartu terbuka sebentar (semua bisa mengingat) lalu giliran pindah.
+// Ramah anak: tanpa nilai minus, waktu giliran longgar (habis = pindah giliran tanpa hukuman).
+class IngatKartu {
+  static info = { id: "ingat-kartu", title: "Ingat Kartu", emoji: "🃏", desc: "Buka dua kartu bergiliran, cari pasangan hewannya!" };
+  static INTRO_MS = 4000;
+  static TURN_MS = 25000;
+  static MATCH_MS = 1300; // jeda setelah pasangan ditemukan
+  static MISS_MS = 2200; // kartu yang tidak sama tetap terbuka selama ini
+  static END_MS = 2500;
+
+  constructor(room) {
+    this.room = room;
+    this.timers = [];
+    const n = room.onlinePlayers().length;
+    const pairs = n <= 2 ? 6 : n <= 4 ? 8 : 10;
+    this.cols = pairs === 10 ? 5 : 4;
+    const faces = shuffle(ANIMALS).slice(0, pairs);
+    /** @type {{ animal: typeof ANIMALS[number], by: string | null }[]} */
+    this.cards = shuffle([...faces, ...faces]).map((animal) => ({ animal, by: null }));
+    this.picks = []; // indeks kartu yang sedang terbuka (maks 2)
+    this.locked = false;
+    this.order = shuffle(room.onlinePlayers().map((p) => p.pid));
+    this.turnIdx = 0;
+    this.turnEndsAt = 0;
+    this.turnTimer = null;
+    this.lastMatch = null; // pid yang terakhir menemukan pasangan (untuk animasi)
+  }
+
+  init() {
+    this.room.phase = "intro";
+    this.room.broadcast();
+    this.later(IngatKartu.INTRO_MS, () => {
+      this.room.phase = "cards";
+      this.startTurn(0);
+    });
+  }
+
+  later(ms, fn) {
+    const t = setTimeout(fn, ms);
+    this.timers.push(t);
+    return t;
+  }
+
+  stop() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  get turnPid() {
+    return this.order[this.turnIdx] ?? null;
+  }
+
+  /** Giliran ke pemain berikutnya yang tersambung (pemain baru ikut di akhir antrean). */
+  startTurn(idx) {
+    for (const p of this.room.onlinePlayers()) if (!this.order.includes(p.pid)) this.order.push(p.pid);
+    const n = this.order.length;
+    for (let k = 0; k < n; k++) {
+      const i = (idx + k) % n;
+      if (this.room.players.get(this.order[i])?.online) {
+        this.turnIdx = i;
+        break;
+      }
+    }
+    this.picks = [];
+    this.locked = false;
+    this.armTimer();
+    this.room.broadcast();
+    this.room.tvEvent({ t: "turn", pid: this.turnPid });
+    const p = this.room.players.get(this.turnPid);
+    if (p) this.room.padEvent(p, { t: "your-turn" });
+  }
+
+  armTimer() {
+    clearTimeout(this.turnTimer);
+    this.turnEndsAt = Date.now() + IngatKartu.TURN_MS;
+    this.turnTimer = this.later(IngatKartu.TURN_MS, () => {
+      if (this.room.phase !== "cards" || this.locked) return;
+      this.startTurn(this.turnIdx + 1);
+    });
+  }
+
+  onPad(p, m) {
+    if (m.t !== "flip" || this.room.phase !== "cards" || this.locked) return;
+    // pemain yang gilirannya terputus: siapa pun boleh melanjutkan supaya permainan tidak macet
+    const turnOnline = this.room.players.get(this.turnPid)?.online;
+    if (p.pid !== this.turnPid && turnOnline) return;
+    if (p.pid !== this.turnPid) this.turnIdx = this.order.indexOf(p.pid);
+    const i = Number(m.i);
+    const c = this.cards[i];
+    if (!c || c.by || this.picks.includes(i)) return;
+    this.picks.push(i);
+    this.room.tvEvent({ t: "flip", i, sound: c.animal.sounds ? pick(c.animal.sounds) : null });
+    if (this.picks.length < 2) {
+      this.armTimer(); // kartu pertama dibuka: waktu giliran diulang
+      this.room.broadcast();
+      return;
+    }
+    this.locked = true;
+    clearTimeout(this.turnTimer);
+    const [a, b] = this.picks.map((k) => this.cards[k]);
+    if (a.animal === b.animal) {
+      a.by = b.by = p.pid;
+      p.stars++;
+      this.lastMatch = p.pid;
+      this.room.padEvent(p, { t: "correct" });
+      this.room.tvEvent({ t: "match", pid: p.pid, picks: [...this.picks] });
+      this.room.broadcast();
+      const done = this.cards.every((x) => x.by);
+      this.later(done ? IngatKartu.END_MS : IngatKartu.MATCH_MS, () => {
+        if (done) return this.finish();
+        // sama: main lagi
+        this.picks = [];
+        this.locked = false;
+        this.armTimer();
+        this.room.broadcast();
+      });
+    } else {
+      this.room.tvEvent({ t: "miss", picks: [...this.picks] });
+      this.room.broadcast();
+      this.later(IngatKartu.MISS_MS, () => this.startTurn(this.turnIdx + 1));
+    }
+  }
+
+  finish() {
+    this.room.phase = "end";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "end" });
+  }
+
+  /** Kartu untuk TV/HP: wajah hanya untuk yang sedang terbuka atau sudah berpasangan. */
+  cardView() {
+    return this.cards.map((c, i) => {
+      const up = !!c.by || this.picks.includes(i);
+      return { face: up ? c.animal.emoji : null, by: c.by, open: this.picks.includes(i) };
+    });
+  }
+
+  tvView() {
+    const base = { game: IngatKartu.info };
+    if (this.room.phase !== "cards") return base;
+    return { ...base, cards: this.cardView(), cols: this.cols, turn: this.turnPid, locked: this.locked, turnLeft: Math.max(0, this.turnEndsAt - Date.now()), turnMs: IngatKartu.TURN_MS, pairs: this.cards.length / 2, found: this.cards.filter((c) => c.by).length / 2 };
+  }
+
+  /** @returns {object | null} */
+  padView(p) {
+    if (this.room.phase !== "cards") return null;
+    const turnOnline = this.room.players.get(this.turnPid)?.online;
+    return { cards: this.cardView(), cols: this.cols, turn: this.turnPid, mine: p.pid === this.turnPid || !turnOnline, locked: this.locked };
+  }
+}
+
+GAMES[IngatKartu.info.id] = IngatKartu;
+
+// ---------------------------------------------------------------------------------------------
+// Joget Alin: lagu disintesis di TV (100 BPM, ±60 dtk); not berwarna meluncur di 3 jalur. Pemain mengetuk tombol warna di HP
+// ({t:"tap", lane}); TV menilai ketepatan waktu (jendela longgar, koreksi jeda otomatis) dan melapor kena ("catch" +1).
+// Selesai saat lagu habis (TV kirim "song-done") atau batas aman. Alur siap/hitung mundur sama dengan Tangkap Buah.
+class JogetAlin extends TangkapBuah {
+  static info = { id: "joget-alin", title: "Joget Alin", emoji: "💃", desc: "Ketuk warna yang datang mengikuti musik!" };
+  static PLAY_MS = 66000; // batas aman; lagu ±60 dtk
+  static TAP_GAP_MS = 60;
+
+  constructor(room) {
+    super(room);
+    this.lastTap = new Map();
+  }
+
+  onPad(p, m) {
+    if (m.t !== "tap") return super.onPad(p, m);
+    if (this.room.phase !== "play") return;
+    const now = Date.now();
+    if (now - (this.lastTap.get(p.pid) ?? 0) < JogetAlin.TAP_GAP_MS) return;
+    this.lastTap.set(p.pid, now);
+    const lane = Number(m.lane);
+    if ([0, 1, 2].includes(lane)) this.room.sendTv({ t: "tap", pid: p.pid, lane });
+  }
+
+  onTv(m) {
+    if (m.t === "song-done" && this.room.phase === "play") {
+      this.stop();
+      this.later(1500, () => this.finish());
+      return;
+    }
+    super.onTv(m);
+  }
+}
+
+GAMES[JogetAlin.info.id] = JogetAlin;
+
+// ---------------------------------------------------------------------------------------------
+// Lukis Bersama: 3 ronde bertema (gambar + kata). Semua menggambar bersamaan dengan jari di HP; goresan dikirim potongan kecil
+// ({t:"ink", c, w, n, p:[x,y,...]} 0..1) dan langsung tampil di bingkai tiap pemain di TV. Ronde selesai saat waktu habis atau
+// semua menekan Selesai, lalu pameran sebentar. Tanpa kompetisi: yang menggambar dapat +2 per ronde.
+// Goresan disimpan di server (TV/HP yang tersambung ulang menggambar ulang dari keadaan).
+const THEMES = [
+  ["Matahari", "☀️"], ["Rumah", "🏠"], ["Kucing", "🐱"], ["Bunga", "🌸"], ["Mobil", "🚗"], ["Ikan", "🐟"], ["Bola", "⚽"],
+  ["Kue", "🍰"], ["Pelangi", "🌈"], ["Bintang", "⭐"], ["Apel", "🍎"], ["Kapal", "🚢"], ["Balon", "🎈"],
+];
+
+class LukisBersama {
+  static info = { id: "lukis-bersama", title: "Lukis Bersama", emoji: "🎨", desc: "Gambar dengan jari, lihat semua gambar di TV!" };
+  static ROUNDS = 3;
+  static INTRO_MS = 4000;
+  static DRAW_MS = 60000;
+  static GALLERY_MS = 9000;
+  static STARS = 2;
+  static MAX_POINTS = 8000; // titik per pemain per ronde
+  static MIN_POINTS = 6; // goresan sekecil ini belum dihitung menggambar
+  static COLORS = 9;
+  static SIZES = 3;
+
+  constructor(room) {
+    this.room = room;
+    this.timers = [];
+    this.themes = shuffle(THEMES).slice(0, LukisBersama.ROUNDS);
+    this.i = -1;
+    /** @type {Map<string, { c: number, w: number, p: number[] }[]>} */
+    this.art = new Map();
+    this.points = new Map();
+    this.done = new Set();
+    this.endsAt = 0;
+  }
+
+  init() {
+    this.room.phase = "intro";
+    this.room.broadcast();
+    this.later(LukisBersama.INTRO_MS, () => this.next());
+  }
+
+  later(ms, fn) {
+    const t = setTimeout(fn, ms);
+    this.timers.push(t);
+    return t;
+  }
+
+  stop() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  next() {
+    this.i++;
+    if (this.i >= this.themes.length) return this.finish();
+    this.art = new Map();
+    this.points = new Map();
+    this.done = new Set();
+    this.room.phase = "draw";
+    this.endsAt = Date.now() + LukisBersama.DRAW_MS;
+    this.deadline = this.later(LukisBersama.DRAW_MS, () => this.gallery());
+    this.room.broadcast();
+    this.room.tvEvent({ t: "theme" });
+  }
+
+  gallery() {
+    if (this.room.phase !== "draw") return;
+    clearTimeout(this.deadline);
+    for (const p of this.room.players.values()) {
+      if ((this.points.get(p.pid) ?? 0) >= LukisBersama.MIN_POINTS) {
+        p.stars += LukisBersama.STARS;
+        this.room.padEvent(p, { t: "correct" });
+      }
+    }
+    this.room.phase = "gallery";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "gallery" });
+    this.later(LukisBersama.GALLERY_MS, () => this.next());
+  }
+
+  finish() {
+    this.room.phase = "end";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "end" });
+  }
+
+  onPad(p, m) {
+    if (this.room.phase !== "draw") return;
+    if (m.t === "ink") {
+      const pts = Array.isArray(m.p) ? m.p.slice(0, 240).map((v) => Math.max(0, Math.min(1, Math.round(Number(v) * 1000) / 1000 || 0))) : [];
+      if (pts.length < 2 || pts.length % 2) return;
+      const used = this.points.get(p.pid) ?? 0;
+      if (used >= LukisBersama.MAX_POINTS) return;
+      this.points.set(p.pid, used + pts.length / 2);
+      const c = Math.max(0, Math.min(LukisBersama.COLORS - 1, Math.floor(Number(m.c)) || 0));
+      const w = Math.max(0, Math.min(LukisBersama.SIZES - 1, Math.floor(Number(m.w)) || 0));
+      const list = this.art.get(p.pid) ?? [];
+      const last = list[list.length - 1];
+      if (m.n || !last || last.c !== c || last.w !== w) list.push({ c, w, p: pts });
+      else last.p.push(...pts);
+      this.art.set(p.pid, list);
+      this.room.sendTv({ t: "ink", pid: p.pid, c, w, n: !!m.n, p: pts });
+    } else if (m.t === "clear") {
+      this.art.set(p.pid, []);
+      this.room.sendTv({ t: "clear", pid: p.pid });
+    } else if (m.t === "done") {
+      this.done.add(p.pid);
+      this.room.broadcast();
+      if (this.room.onlinePlayers().every((pl) => this.done.has(pl.pid))) this.later(800, () => this.gallery());
+    }
+  }
+
+  tvView() {
+    const base = { game: LukisBersama.info, round: this.i + 1, rounds: this.themes.length };
+    if (this.room.phase !== "draw" && this.room.phase !== "gallery") return base;
+    const [word, emoji] = this.themes[this.i];
+    return { ...base, word, emoji, art: Object.fromEntries(this.art), done: [...this.done], endsIn: Math.max(0, this.endsAt - Date.now()), drawMs: LukisBersama.DRAW_MS };
+  }
+
+  /** @returns {object | null} */
+  padView(p) {
+    if (this.room.phase !== "draw" && this.room.phase !== "gallery") return null;
+    const [word, emoji] = this.themes[this.i];
+    return { word, emoji, round: this.i + 1, rounds: this.themes.length, art: this.art.get(p.pid) ?? [], done: this.done.has(p.pid), endsIn: Math.max(0, this.endsAt - Date.now()) };
+  }
+}
+
+GAMES[LukisBersama.info.id] = LukisBersama;

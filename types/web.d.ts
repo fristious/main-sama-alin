@@ -14,6 +14,9 @@ interface ArenaOpts {
   onBump?(pid: string): void;
   onFinish?(pid: string, place: number): void;
   onAllDone?(): void;
+  onFull?(): void;
+  onSongEnd?(): void;
+  audio?: AudioContext | null;
 }
 interface Arena {
   preload(): void;
@@ -30,6 +33,11 @@ declare global {
   // Dipasang di window oleh emoji.js / alin.js / tv-*.js dan dipanggil tanpa "window."
   var FruitGame: Arena;
   var RaceGame: Arena & { magic(pid: string): void };
+  var BlowGame: Arena;
+  var DanceGame: Arena & { tap(pid: string, lane: number): void; songSeconds: number };
+  var Paint: { COLORS: string[]; SIZES: number[]; seg(ctx: CanvasRenderingContext2D, c: number, w: number, p: number[], prev: [number, number] | null): [number, number]; redraw(ctx: CanvasRenderingContext2D, strokes: { c: number; w: number; p: number[] }[]): void };
+  var GardenGame: Arena & { plant(pid: string, seed: string | null): boolean; debug(set?: { target?: number | null }): Record<string, unknown> };
+  var ThrowGame: Arena & { throwBall(pid: string, aim: number, power: number): void };
   var emo: (e: string, cls?: string) => string;
   var setEmo: (el: Element, e: string, text?: string) => void;
   var escHtml: (s: string) => string;

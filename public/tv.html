@@ -27,7 +27,7 @@
       <div class="lobby-right">
         <h2 id="lobby-title">Siapa yang ikut main?</h2>
         <div id="lobby-players" class="players-grid"></div>
-        <p id="lobby-hint" class="hint">Pilih game di HP: <b>Tebak Hewan</b> <span class="emoji">🐾</span>, <b>Tangkap Buah</b> <span class="emoji">🍎</span>, <b>Kuis Pintar</b> <span class="emoji">🧮</span>, atau <b>Balap Putri</b> <span class="emoji">👸</span></p>
+        <p id="lobby-hint" class="hint">Pilih game di HP: <span class="emoji">🐾</span> <span class="emoji">🍎</span> <span class="emoji">🧮</span> <span class="emoji">👸</span> <span class="emoji">⚽</span> <span class="emoji">🫧</span> <span class="emoji">🌻</span> <span class="emoji">🃏</span> <span class="emoji">💃</span> <span class="emoji">🎨</span></p>
       </div>
       <div class="lobby-alin" aria-hidden="true">
         <div id="lobby-bubble" class="bubble">Halo! Ayo main sama Alin!</div>
@@ -103,6 +103,116 @@
       </div>
     </section>
 
+    <!-- Lempar Bola: arena Phaser + papan skor + layar petunjuk/siap (kelas sama dengan Tangkap Buah) -->
+    <section id="throw" class="screen">
+      <div id="throw-stage" class="fruit-stage throw-stage"></div>
+      <div class="fruit-hud">
+        <div id="throw-time" class="round"></div>
+        <div id="throw-scores" class="fruit-scores"></div>
+      </div>
+      <div id="throw-overlay" class="fruit-overlay">
+        <div class="fruit-card card">
+          <div id="throw-bubble" class="bubble fruit-bubble">Ayo lempar bolanya!</div>
+          <img id="throw-alin" class="alin fruit-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+          <div class="fruit-title"><span class="emoji">⚽</span> Lempar Bola!</div>
+          <p class="fruit-how"><span class="emoji">📱</span> <b>Tarik bola ke atas</b> di HP lalu lepas. Masukkan ke ember hewan! Ember jauh dapat <span class="emoji">⭐</span><span class="emoji">⭐</span></p>
+          <div id="throw-ready" class="fruit-ready"></div>
+          <div id="throw-count" class="countdown"></div>
+          <p id="throw-wait" class="fruit-wait">Tekan <b>Siap</b> di HP</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tiup Gelembung: arena Phaser + papan skor + layar petunjuk/siap (kelas sama dengan Tangkap Buah) -->
+    <section id="blow" class="screen">
+      <div id="blow-stage" class="fruit-stage blow-stage"></div>
+      <div class="fruit-hud">
+        <div id="blow-time" class="round"></div>
+        <div id="blow-scores" class="fruit-scores"></div>
+      </div>
+      <div id="blow-overlay" class="fruit-overlay">
+        <div class="fruit-card card">
+          <div id="blow-bubble" class="bubble fruit-bubble">Ayo tiup gelembungnya!</div>
+          <img id="blow-alin" class="alin fruit-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+          <div class="fruit-title"><span class="emoji">🫧</span> Tiup Gelembung!</div>
+          <p class="fruit-how"><span class="emoji">📱</span> <b>Tiup ke HP</b> pelan-pelan. Gelembung yang lepas dapat <span class="emoji">⭐</span>, gelembung emas dapat <span class="emoji">⭐</span><span class="emoji">⭐</span><span class="emoji">⭐</span></p>
+          <div id="blow-ready" class="fruit-ready"></div>
+          <div id="blow-count" class="countdown"></div>
+          <p id="blow-wait" class="fruit-wait">Tekan <b>Siap</b> di HP</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kebun Alin: arena Phaser + papan skor + layar petunjuk/siap (kelas sama dengan Tangkap Buah) -->
+    <section id="garden" class="screen">
+      <div id="garden-stage" class="fruit-stage blow-stage"></div>
+      <div class="fruit-hud">
+        <div id="garden-time" class="round"></div>
+        <div id="garden-scores" class="fruit-scores"></div>
+      </div>
+      <div id="garden-overlay" class="fruit-overlay">
+        <div class="fruit-card card">
+          <div id="garden-bubble" class="bubble fruit-bubble">Ayo berkebun bersama!</div>
+          <img id="garden-alin" class="alin fruit-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+          <div class="fruit-title"><span class="emoji">🌻</span> Kebun Alin!</div>
+          <p class="fruit-how"><span class="emoji">📱</span> Tekan <b>benih</b> untuk menanam, <b>goyang HP</b> untuk menyiram. Isi kebun bersama sampai muncul <span class="emoji">🌈</span>!</p>
+          <div id="garden-ready" class="fruit-ready"></div>
+          <div id="garden-count" class="countdown"></div>
+          <p id="garden-wait" class="fruit-wait">Tekan <b>Siap</b> di HP</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ingat Kartu: meja kartu miring (CSS 3D), giliran, pemain -->
+    <section id="memory" class="screen">
+      <div class="topbar">
+        <div id="mem-turn" class="round mem-turn"></div>
+        <div class="timer"><div id="mem-timer" class="mem-timer"></div></div>
+        <div id="mem-found" class="round"></div>
+      </div>
+      <div class="mem-table"><div id="mem-grid" class="mem-grid"></div></div>
+      <div class="play-alin mem-alin" aria-hidden="true">
+        <div id="mem-bubble" class="bubble">Ayo cari pasangannya!</div>
+        <img id="mem-alin-img" class="alin" src="alin/menunjuk.webp" alt="" data-pose="menunjuk" draggable="false">
+      </div>
+      <div id="mem-players" class="players-row"></div>
+      <div id="mem-banner" class="mem-banner hidden"></div>
+    </section>
+
+    <!-- Joget Alin: arena Phaser + papan skor + layar petunjuk/siap (kelas sama dengan Tangkap Buah) -->
+    <section id="dance" class="screen">
+      <div id="dance-stage" class="fruit-stage dance-stage"></div>
+      <div class="fruit-hud">
+        <div id="dance-time" class="round"></div>
+        <div id="dance-scores" class="fruit-scores"></div>
+      </div>
+      <div id="dance-overlay" class="fruit-overlay">
+        <div class="fruit-card card">
+          <div id="dance-bubble" class="bubble fruit-bubble">Ayo joget sama Alin!</div>
+          <img id="dance-alin" class="alin fruit-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+          <div class="fruit-title"><span class="emoji">💃</span> Joget Alin!</div>
+          <p class="fruit-how"><span class="emoji">📱</span> Bola warna datang ke garis. Saat sampai, <b>tekan warna yang sama</b> di HP: <span class="emoji">🔴</span> <span class="emoji">🟡</span> <span class="emoji">🔵</span></p>
+          <div id="dance-ready" class="fruit-ready"></div>
+          <div id="dance-count" class="countdown"></div>
+          <p id="dance-wait" class="fruit-wait">Tekan <b>Siap</b> di HP</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lukis Bersama: tema + dinding galeri (bingkai tiap pemain, digambar langsung) -->
+    <section id="paint" class="screen">
+      <div class="topbar">
+        <div id="paint-round" class="round"></div>
+        <div class="timer"><div id="paint-timer" class="mem-timer"></div></div>
+      </div>
+      <div class="paint-theme card"><span id="paint-emoji" class="emoji"></span><span id="paint-word"></span></div>
+      <div id="paint-wall" class="paint-wall"></div>
+      <div class="play-alin paint-alin" aria-hidden="true">
+        <div id="paint-bubble" class="bubble"></div>
+        <img id="paint-alin-img" class="alin" src="alin/menunjuk.webp" alt="" data-pose="menunjuk" draggable="false">
+      </div>
+    </section>
+
     <!-- Akhir -->
     <section id="end" class="screen center">
       <h1 class="big-title">Hebat semua! <span class="emoji">🎉</span></h1>
@@ -120,6 +230,11 @@
   <script src="alin.js"></script>
   <script src="tv-fruit.js"></script>
   <script src="tv-race.js"></script>
+  <script src="tv-throw.js"></script>
+  <script src="tv-blow.js"></script>
+  <script src="tv-garden.js"></script>
+  <script src="tv-dance.js"></script>
+  <script src="paint.js"></script>
   <script src="tv.js"></script>
 </body>
 </html>

@@ -21,6 +21,12 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 | Game 2: **Tangkap Buah** (miring HP / geser jari) | Selesai, diuji di browser uji |
 | Game 3: **Kuis Pintar** (hitung ≤10 + huruf depan) | Selesai, diuji di browser uji |
 | Game 4: **Balap Putri** (HP mendatar = setir, tombol sihir) | Selesai, diuji di browser uji (geser jari); sensor setir belum diuji di HP |
+| Game 5: **Lempar Bola** (tarik & lepas di HP) | Selesai di versi uji (2026-12-02), diuji di browser headless; belum di HP/TV sungguhan, belum di versi utama |
+| Game 6: **Tiup Gelembung** (mikrofon HP / tekan-tahan) | Selesai di versi uji (2026-12-02), diuji headless (mikrofon tiruan Chromium + mode tombol); belum di HP/TV sungguhan |
+| Game 7: **Kebun Alin** (main bersama: benih + goyang HP) | Selesai di versi uji (2026-12-02), diuji headless (tekan-tahan, tanam otomatis, kebun penuh); goyang HP belum diuji di HP sungguhan |
+| Game 8: **Ingat Kartu** (bergiliran, kartu berpasangan) | Selesai di versi uji (2026-12-02), diuji headless (2 pemain sampai semua pasangan ketemu); belum di HP/TV sungguhan |
+| Game 9: **Joget Alin** (ketuk warna mengikuti musik) | Selesai di versi uji (2026-12-02), diuji headless (robot tepat waktu ±74% kena di 3 fps, ketukan asal tanpa hukuman, lagu selesai sendiri); belum di HP/TV sungguhan |
+| Game 10: **Lukis Bersama** (menggambar dengan jari, galeri di TV) | Selesai di versi uji (2026-12-02), diuji headless (3 ronde, 2 pemain, HP dimuat ulang di tengah ronde); belum di HP/TV sungguhan |
 | Uji di HP sungguhan (ROG Phone 3, iPhone 15 Pro) | **Belum** |
 | Uji di TV sungguhan (Mi TV Stick, STB IndiHome, Hisense) | **Belum** |
 
@@ -101,7 +107,69 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
    hewan melayang berayun di atas alas bulat (`#pedestal`, bayangan mengecil saat naik), kartu berbalik saat jawaban dibuka;
    nampan benda miring, angka & huruf = balok mainan, kotak jawaban berbalik; kartu pemain bertebal (barisan bawah dimiringkan);
    podium bertingkat di layar akhir (`.podium-step`, makin banyak bintang makin tinggi).
-7. Ide game berikutnya (belum dipilih). Tambahkan sebagai kelas baru di `game/games.js` lalu daftarkan di `GAMES`.
+7. Lempar Bola (`game/games.js` kelas `LemparBola`, turunan TangkapBuah; arena `public/tv-throw.js`, `ThrowGame`):
+   - HP (`#s-throw-play`): tarik jari ke atas dari bola lalu lepas. Arah = kemiringan tarikan dx/dy dibagi `AIM_SLOPE 1.5`
+     (TV memakai kemiringan yang sama, jadi bola terbang searah tarikan), kekuatan = panjang tarikan / 65% tinggi bidang.
+     Tarikan < 25 px tidak dihitung. Jeda 550 ms di HP, 400 ms di server, 450 ms di TV.
+   - Pesan: HP `{t:"throw", aim, power}` → server → TV `{t:"throw", pid, aim, power}`; TV lapor `catch` (pts 1/2/3).
+   - TV: proyeksi `px(X,z)`, `py(z,h)` (cakrawala `HZ 420`, `F 600`). 6 ember (`ROWS`): dekat z 2,4 (+1), tengah z 3,7 (+1),
+     jauh z 5,8 (+2), disusun berselang supaya tidak saling menutupi; ember sebaris bergerak serempak. Bintang emas (+3)
+     melayang di langit tiap 9-14 dtk selama 7 dtk.
+   - Bantuan bidik: titik jatuh dalam ±0,62 satuan (X) dan ±(0,22z+0,3) (jarak) dari ember (posisi saat bola tiba) =
+     bola dibelokkan masuk. Meleset = memantul + bunyi "pluk", tanpa hukuman.
+   - Belum ada musik dan rekaman suara Alin "Ayo lempar bolanya!" (balon hanya tulisan).
+8. Tiup Gelembung (`game/games.js` kelas `TiupGelembung`, turunan TangkapBuah, 45 dtk; arena `public/tv-blow.js`, `BlowGame`):
+   - HP: mikrofon (`getUserMedia` dengan echoCancellation/noiseSuppression/autoGainControl **mati**, kalau tidak bunyi
+     tiupan dibuang), diminta dari tombol Siap. Bising ruangan = median dB 0,7 dtk pertama; tiupan = +10 dB di atasnya,
+     penuh di +32 dB; naik cepat turun pelan. Dikirim sebagai `{t:"move", x:0..1}` (server sama dengan Tangkap Buah),
+     diulang tiap 250 ms selama meniup. Mikrofon ditolak/tidak ada → mode "tekan dan tahan" (0,85), tombol di HP untuk
+     berganti, pilihan disimpan (`msa-blow`). Mikrofon dimatikan saat keluar dari game (`stopBlow`).
+   - TV: gelembung di cincin tongkat tiap pemain membesar `GROW 0.8`/dtk × tiupan (penuh ±1,3 dtk pada tiupan penuh),
+     lepas = +1, emas berbintang (12%) = +3; HP diam 0,7 dtk = dianggap berhenti. Gelembung lepas melayang naik menjauh
+     lalu pecah (maks 50). Saat waktu habis gelembung setengah jadi ikut lepas tanpa bintang. Alin di tengah belakang.
+   - Belum ada musik dan rekaman Alin "Ayo tiup gelembungnya!".
+9. Kebun Alin (`game/games.js` kelas `KebunAlin`, turunan TangkapBuah, 60 dtk; arena `public/tv-garden.js`, `GardenGame`):
+   - HP: 3 tombol benih (`{t:"plant", seed}`: matahari/tulip/stroberi, jeda 350 ms di server) dan penyiram: goyang HP
+     (percepatan tanpa gravitasi; izin sensor diminta dari tombol Siap) atau tekan-tahan (0,9, selalu bisa). Kerasnya
+     siraman 0..1 dikirim sebagai `move` (sama dengan Tangkap Buah).
+   - TV: 35 petak (5 baris × 7, `ROW_Z`). Penyiram tiap pemain melayang ke tanaman miliknya yang paling tua dan
+     meneteskan air; tanaman tumbuh `GROW_MAIN 0.45`/dtk × siraman (tanaman lain miliknya `0.08`), gundukan → tunas →
+     kuncup → mekar = +1 untuk penanam, kupu-kupu/lebah datang (maks 10). Maks 3 tanaman belum mekar per pemain.
+     Menyiram tanpa tanaman = benih ditanam otomatis. Kepala bunga matahari & tulip digambar sendiri (emoji Twemoji
+     🌻/🌷 membawa batang sendiri sehingga tampak rusak di atas batang yang digambar).
+   - Kebun penuh = mekar ≥ `6 + 5×pemain` (10..30): pelangi, TV kirim `garden-full`, server memberi semua +2 dan
+     menyelesaikan game 5 dtk kemudian. Pengujian: `GardenGame.debug({target: 4})` menurunkan target.
+   - Belum ada musik dan rekaman Alin "Ayo berkebun bersama!".
+10. Ingat Kartu (`game/games.js` kelas `IngatKartu`, mandiri; tanpa Phaser, TV `renderMemory` di `tv.js` + CSS):
+   - Fase: intro 4 dtk → `cards` → end. 6/8/10 pasang hewan (`ANIMALS`) untuk 1-2/3-4/5+ pemain (kolom 4 atau 5).
+   - Giliran acak; HP `{t:"flip", i}` hanya dari pemain yang gilirannya (bila ia terputus, siapa pun boleh melanjutkan).
+     Sama = +1, main lagi (jeda 1,3 dtk); beda = terbuka 2,2 dtk lalu giliran pindah. Giliran 25 dtk (diulang saat
+     kartu pertama dibuka); habis = pindah tanpa hukuman. Pemain baru masuk di akhir antrean.
+   - TV: meja hijau miring (`rotateX`), kartu dibalik dengan `scaleX` (kelas `flip`). **Jangan** pakai `preserve-3d` +
+     `backface-visibility` bertingkat: kartu yang terbuka hilang di Chromium headless (dan berisiko di browser TV).
+     Kartu hewan bersuara memutar suaranya saat dibuka; banner "Giliran X!" 1,6 dtk; event `turn/flip/match/miss`.
+   - HP: kisi kartu sama dengan TV (wajah hanya yang terbuka/berpasangan), redup bila bukan giliran; getar + toast
+     "Giliranmu!" (event `your-turn`).
+11. Joget Alin (`game/games.js` kelas `JogetAlin`, turunan TangkapBuah; arena `public/tv-dance.js`, `DanceGame`):
+   - Lagu **disintesis di TV** (Web Audio, `opts.audio` = konteks audio tv.js; 100 BPM, 25 birama ±60 dtk, `FORM`:
+     pembuka 2, bait A 8, reff B 8, bait 4, reff 3; akor C-G-Am-F; kick/tepuk/hi-hat/bass/melodi), dijadwalkan 0,35 dtk
+     ke depan. Waktu lagu dari `AudioContext.currentTime` (tanpa suara: jam halaman). Ganti lagu: ubah `MEL_A`/`MEL_B`/`FORM`.
+   - Not = nada melodi pada ketukan penuh (bait: ketukan 1 & 3 saja, reff: tiap ketukan) → 68 not; jalur menurut tinggi
+     nada (≤69 merah, ≤74 kuning, lainnya biru). Not terlihat 2 dtk sebelum sampai garis ketuk (`LEAD`).
+   - HP: 3 tombol warna, `pointerdown` → `{t:"tap", lane}` (jeda 60 ms di server). TV menilai: jendela ±0,3 dtk, "Hebat!"
+     <0,12 dtk; jeda HP→TV per pemain dikoreksi otomatis (`lat` 0..0,25 dtk, mulai 0,08). Kena = +1. Tanpa hukuman.
+   - Lagu habis → TV kirim `song-done` → selesai 1,5 dtk kemudian (batas aman 66 dtk). Alin berganti pose tiap ketukan.
+12. Lukis Bersama (`game/games.js` kelas `LukisBersama`, mandiri; tanpa Phaser, TV `renderPaint` di `tv.js`, gambar goresan
+    di `public/paint.js` yang dipakai TV & HP):
+    - 3 ronde bertema (`THEMES`: kata + emoji), fase `draw` (60 dtk, atau lebih cepat bila semua menekan Selesai) lalu
+      `gallery` (9 dtk, bingkai lurus + konfeti). Yang menggambar ≥6 titik dapat +2 per ronde; tanpa voting/kompetisi.
+    - HP: kanvas 4:3, 9 warna (terakhir putih = penghapus), 3 ukuran, Hapus (ketuk 2x), Selesai. Goresan dikirim tiap
+      50 ms / 100 titik: `{t:"ink", c, w, n (goresan baru), p:[x,y,...] 0..1}`; `{t:"clear"}`; `{t:"done"}`.
+    - Server menyimpan goresan (maks 8000 titik/pemain/ronde) dan meneruskan ke TV; TV/HP yang tersambung ulang
+      menggambar ulang dari `view.art`. Titik tunggal (ketukan) digambar sebagai lingkaran.
+    - TV: dinding galeri, bingkai kayu per pemain miring ke tengah (`--ry`), kolom 1-4 menurut jumlah pemain.
+13. Lobi HP mendatar: 10 game dalam 5 kolom × 2 baris (`#s-lobby .game-picks`). Lobi TV hanya deretan ikon game.
+    Game baru: kelas di `game/games.js` + daftarkan di `GAMES`, tombol `.game-pick` di `pad.html`, ikon di lobi `tv.html`.
 
 ## Struktur
 
@@ -112,6 +180,11 @@ game/games.js        Daftar game (GAMES). Kelas game: static info, constructor(r
 public/tv.*          Layar TV (lobi, intro, soal, buah, akhir); Web Audio sfx
 public/tv-fruit.js   Arena Phaser Tangkap Buah (FruitGame: preload/mount/start/stop/input/debug)
 public/tv-race.js    Arena Phaser Balap Putri (RaceGame: API sama + magic(pid)); satu arena Phaser aktif sekaligus
+public/tv-throw.js   Arena Phaser Lempar Bola (ThrowGame: API sama + throwBall(pid, aim, power))
+public/tv-blow.js    Arena Phaser Tiup Gelembung (BlowGame: API sama; input = kerasnya tiupan 0..1)
+public/tv-dance.js   Arena Phaser Joget Alin (DanceGame: API sama + tap(pid, lane); lagu disintesis, opts.audio)
+public/paint.js      Gambar goresan Lukis Bersama (Paint.seg/redraw), dipakai tv.js dan pad.js
+public/tv-garden.js  Arena Phaser Kebun Alin (GardenGame: API sama + plant(pid, seed); input = kerasnya siraman 0..1)
 public/pad.*         Layar HP (kode, gabung, lobi pilih game, soal, siap/main buah, akhir)
 public/emoji.js      Emoji sebagai gambar Twemoji (public/emoji/*.svg) agar tampil di TV tanpa font emoji
 public/sounds/       Suara hewan (dari rekaman Rumah 3D myhome)

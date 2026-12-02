@@ -39,6 +39,12 @@
       <button class="game-pick" data-game="tangkap-buah"><span class="emoji">🍎</span><b>Tangkap Buah</b></button>
       <button class="game-pick" data-game="kuis-pintar"><span class="emoji">🧮</span><b>Kuis Pintar</b></button>
       <button class="game-pick" data-game="balap-putri"><span class="emoji">👸</span><b>Balap Putri</b></button>
+      <button class="game-pick" data-game="lempar-bola"><span class="emoji">⚽</span><b>Lempar Bola</b></button>
+      <button class="game-pick" data-game="tiup-gelembung"><span class="emoji">🫧</span><b>Tiup Gelembung</b></button>
+      <button class="game-pick" data-game="kebun-alin"><span class="emoji">🌻</span><b>Kebun Alin</b></button>
+      <button class="game-pick" data-game="ingat-kartu"><span class="emoji">🃏</span><b>Ingat Kartu</b></button>
+      <button class="game-pick" data-game="joget-alin"><span class="emoji">💃</span><b>Joget Alin</b></button>
+      <button class="game-pick" data-game="lukis-bersama"><span class="emoji">🎨</span><b>Lukis Bersama</b></button>
     </div>
   </section>
 
@@ -118,6 +124,124 @@
     <div id="rp-place" class="rp-place hidden"></div>
   </section>
 
+  <!-- Lempar Bola: siap -->
+  <section id="s-throw-ready" class="screen center">
+    <img id="tr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+    <p class="lead big"><span class="emoji">⚽</span> Lempar Bola!</p>
+    <p class="lead"><b>Tarik bola ke atas</b> lalu lepas. Ke kiri atau kanan untuk membidik, makin panjang makin jauh.</p>
+    <button id="tr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
+    <p id="tr-waiting" class="lead hidden">Menunggu yang lain…</p>
+  </section>
+
+  <!-- Lempar Bola: tarik dan lepas (tata letak mendatar) -->
+  <section id="s-throw-play" class="screen throw-play">
+    <div id="tp-pad" class="throw-pad">
+      <div id="tp-arrow" class="throw-arrow hidden"><i></i></div>
+      <div id="tp-ball" class="throw-ball"></div>
+      <p id="tp-hint" class="throw-hint">Tarik ke atas, lalu lepas!</p>
+    </div>
+    <div class="tp-side">
+      <div id="tp-avatar" class="me-avatar emoji"></div>
+      <div id="tp-stars" class="e-stars"></div>
+    </div>
+  </section>
+
+  <!-- Tiup Gelembung: siap (izin mikrofon diminta dari tombol ini) -->
+  <section id="s-blow-ready" class="screen center">
+    <img id="br-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+    <p class="lead big"><span class="emoji">🫧</span> Tiup Gelembung!</p>
+    <p class="lead">Tekan <b>Siap</b>, izinkan <b>mikrofon</b>, lalu <b>tiup ke bawah HP</b> pelan-pelan.</p>
+    <button id="br-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
+    <p id="br-waiting" class="lead hidden">Menunggu yang lain…</p>
+  </section>
+
+  <!-- Tiup Gelembung: meteran tiupan / tombol tahan (tata letak mendatar) -->
+  <section id="s-blow-play" class="screen blow-play">
+    <div id="bp-pad" class="blow-pad">
+      <div id="bp-bubble" class="blow-bubble"><span id="bp-face" class="emoji"></span></div>
+      <p id="bp-hint" class="throw-hint">Tiup ke HP!</p>
+    </div>
+    <div class="tp-side">
+      <div id="bp-stars" class="e-stars"></div>
+      <button id="bp-mode" class="btn ghost small">Pakai tombol</button>
+    </div>
+  </section>
+
+  <!-- Kebun Alin: siap (izin sensor gerak diminta dari tombol ini) -->
+  <section id="s-garden-ready" class="screen center">
+    <img id="gr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+    <p class="lead big"><span class="emoji">🌻</span> Kebun Alin!</p>
+    <p class="lead">Tekan <b>benih</b> untuk menanam, lalu <b>goyang HP</b> untuk menyiram. Isi kebun bersama!</p>
+    <button id="gr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
+    <p id="gr-waiting" class="lead hidden">Menunggu yang lain…</p>
+  </section>
+
+  <!-- Kebun Alin: penyiram (goyang / tekan-tahan) + tombol benih (tata letak mendatar) -->
+  <section id="s-garden-play" class="screen garden-play">
+    <div id="gp-pad" class="garden-pad">
+      <div id="gp-can" class="garden-can"><svg class="can-svg" viewBox="0 0 220 160" aria-hidden="true"><path d="M8 34 22 26 96 92 84 112Z" fill="currentColor"/><rect x="0" y="26" width="28" height="18" rx="4" fill="currentColor"/><rect x="80" y="50" width="120" height="100" rx="18" fill="currentColor"/><path d="M96 54a44 44 0 0 1 88 0" fill="none" stroke="currentColor" stroke-width="14"/><rect x="170" y="56" width="26" height="90" fill="#000" opacity=".12"/></svg><i></i><i></i><i></i></div>
+      <p id="gp-hint" class="throw-hint">Goyang HP untuk menyiram!</p>
+      <p id="gp-sub" class="garden-sub">atau tekan dan tahan penyiramnya</p>
+    </div>
+    <div class="gp-side">
+      <div id="gp-stars" class="e-stars"></div>
+      <div class="seeds">
+        <button class="seed-btn" data-seed="matahari"><span class="emoji">🌻</span></button>
+        <button class="seed-btn" data-seed="tulip"><span class="emoji">🌷</span></button>
+        <button class="seed-btn" data-seed="stroberi"><span class="emoji">🍓</span></button>
+      </div>
+    </div>
+    <div id="gp-full" class="rp-place hidden"><span class="emoji">🌈</span><span>Kebun penuh! Hebat!</span></div>
+  </section>
+
+  <!-- Ingat Kartu: kisi kartu (aktif hanya saat giliran sendiri) -->
+  <section id="s-cards" class="screen cards-play">
+    <div id="mc-grid" class="mc-grid"></div>
+    <div class="mc-side">
+      <div id="mc-who" class="me-avatar emoji"></div>
+      <p id="mc-turn" class="lead"></p>
+    </div>
+  </section>
+
+  <!-- Joget Alin: siap -->
+  <section id="s-dance-ready" class="screen center">
+    <img id="dr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+    <p class="lead big"><span class="emoji">💃</span> Joget Alin!</p>
+    <p class="lead">Lihat TV. Saat bola warna sampai di garis, <b>tekan warna yang sama</b>.</p>
+    <button id="dr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
+    <p id="dr-waiting" class="lead hidden">Menunggu yang lain…</p>
+  </section>
+
+  <!-- Joget Alin: tiga tombol warna (tata letak mendatar) -->
+  <section id="s-dance-play" class="screen dance-play">
+    <div class="drums">
+      <button class="drum" data-lane="0" style="--c:#ff5d73" aria-label="Merah"></button>
+      <button class="drum" data-lane="1" style="--c:#ffc145" aria-label="Kuning"></button>
+      <button class="drum" data-lane="2" style="--c:#4fb3ff" aria-label="Biru"></button>
+    </div>
+    <div class="dp-side">
+      <div id="dp-avatar" class="me-avatar emoji"></div>
+      <div id="dp-stars" class="e-stars"></div>
+    </div>
+  </section>
+
+  <!-- Lukis Bersama: kanvas + alat (tata letak mendatar) -->
+  <section id="s-paint" class="screen paint-play">
+    <div class="pp-canvas-wrap">
+      <canvas id="pp-canvas" width="800" height="600"></canvas>
+      <div id="pp-cover" class="pp-cover hidden"></div>
+    </div>
+    <div class="pp-tools">
+      <div class="pp-theme"><span id="pp-emoji" class="emoji"></span><b id="pp-word"></b></div>
+      <div id="pp-colors" class="pp-colors"></div>
+      <div id="pp-sizes" class="pp-sizes"></div>
+      <div class="pp-actions">
+        <button id="pp-clear" class="btn ghost small">Hapus</button>
+        <button id="pp-done" class="btn green small">Selesai <span class="emoji">✅</span></button>
+      </div>
+    </div>
+  </section>
+
   <!-- Akhir -->
   <section id="s-end" class="screen center">
     <img id="e-alin" class="alin e-alin" src="alin/sorak.webp" alt="" data-pose="sorak" draggable="false">
@@ -140,6 +264,7 @@
   <div id="toast" class="toast hidden"></div>
   <script src="emoji.js"></script>
   <script src="alin.js"></script>
+  <script src="paint.js"></script>
   <script src="pad.js"></script>
 </body>
 </html>

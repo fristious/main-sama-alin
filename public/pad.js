@@ -113,6 +113,8 @@
     else if (e.t === "wrong") (buzz(120), sfx("salah", 0.7));
     else if (e.t === "magic") buzz([20, 30, 20, 30, 60]);
     else if (e.t === "finished") (buzz([60, 60, 120]), sfx("benar"));
+    else if (e.t === "your-turn") (buzz([40, 60, 40]), toast("Giliranmu! 🃏", 1500));
+    else if (e.t === "garden-full") (buzz([60, 60, 60, 60, 160]), sfx("benar"));
   }
 
   // ---------- masuk ----------
@@ -419,6 +421,515 @@
     show("s-race-play");
   }
 
+  // ---------- Lempar Bola: tarik bola ke atas lalu lepas ----------
+  // Arah = arah tarikan (dikirim sebagai kemiringan dx/dy dibagi 1,5; TV memakai kemiringan yang sama), kekuatan = panjang
+  // tarikan dibanding tinggi bidang. Tarikan pendek (<25 px) atau ke bawah tidak dihitung.
+  const THROW_GAP = 550;
+  const AIM_SLOPE = 1.5;
+  const tp = { start: null, readyAt: 0, color: "#ff7a59" };
+  const tpPad = $("tp-pad");
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function throwVec(e) {
+    const r = tpPad.getBoundingClientRect();
+    const dx = e.clientX - tp.start.x;
+    const dy = tp.start.y - e.clientY; // ke atas = positif
+    const power = clamp(dy / (r.height * 0.65), 0, 1);
+    const aim = dy > 8 ? clamp(dx / dy / AIM_SLOPE, -1, 1) : 0;
+    return { dx, dy, aim, power };
+  }
+  function drawArrow(v) {
+    const ar = $("tp-arrow");
+    if (!v || v.dy < 12) return ar.classList.add("hidden");
+    ar.classList.remove("hidden");
+    const len = 18 + v.power * 44; // % tinggi bidang (ujung panah tetap di dalam bidang)
+    ar.style.setProperty("--len", `${len}%`);
+    ar.style.setProperty("--rot", `${Math.atan2(v.aim * AIM_SLOPE, 1)}rad`);
+    ar.style.setProperty("--hue", `${120 - v.power * 100}`);
+  }
+  tpPad.addEventListener("pointerdown", (e) => {
+    if (state?.phase !== "play" || Date.now() < tp.readyAt) return;
+    tpPad.setPointerCapture(e.pointerId);
+    tp.start = { x: e.clientX, y: e.clientY };
+  });
+  tpPad.addEventListener("pointermove", (e) => tp.start && drawArrow(throwVec(e)));
+  tpPad.addEventListener("pointerup", (e) => {
+    if (!tp.start) return;
+    const v = throwVec(e);
+    tp.start = null;
+    drawArrow(null);
+    if (v.dy < 25) {
+      $("tp-hint").classList.remove("nudge");
+      void $("tp-hint").offsetWidth;
+      $("tp-hint").classList.add("nudge");
+      return;
+    }
+    tp.readyAt = Date.now() + THROW_GAP;
+    send({ t: "throw", aim: Math.round(v.aim * 1000) / 1000, power: Math.round(Math.max(0.05, v.power) * 1000) / 1000 });
+    buzz(20);
+    // bola terbang menjauh di HP, lalu muncul bola baru
+    const ball = $("tp-ball");
+    ball.style.setProperty("--fx", `${clamp(v.aim, -1, 1) * 30}vw`);
+    ball.classList.remove("new");
+    ball.classList.add("fly");
+    setTimeout(() => {
+      ball.classList.remove("fly");
+      ball.classList.add("new");
+    }, THROW_GAP - 150);
+  });
+  tpPad.addEventListener("pointercancel", () => {
+    tp.start = null;
+    drawArrow(null);
+  });
+  $("tr-ready").onclick = () => {
+    buzz(30);
+    keepAwake();
+    send({ t: "ready" });
+  };
+
+  // ---------- Tiup Gelembung: kerasnya tiupan dari mikrofon (atau tekan-tahan) dikirim sebagai "move" 0..1 ----------
+  // Pengolahan suara HP dimatikan (peredam bising akan membuang bunyi tiupan). Bising ruangan diukur 0,7 dtk pertama;
+  // tiupan = suara 10 dB di atas bising itu, penuh pada +32 dB. Naik cepat, turun pelan (gelembung tidak tersendat).
+  const blow = { mode: localStorage.getItem("msa-blow") || "mic", stream: null, an: null, buf: null, floor: -60, calib: [], calibUntil: 0, level: 0, hold: false, raf: 0, lastSent: 0, sent: -1 };
+  async function startMic() {
+    if (blow.stream) return true;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !actx) return false;
+    try {
+      blow.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch {
+      return false;
+    }
+    if (actx.state !== "running") await actx.resume().catch(() => {});
+    blow.an = actx.createAnalyser();
+    blow.an.fftSize = 1024;
+    actx.createMediaStreamSource(blow.stream).connect(blow.an); // tidak ke speaker
+    blow.buf = new Float32Array(blow.an.fftSize);
+    blow.calib = [];
+    blow.calibUntil = Date.now() + 700;
+    return true;
+  }
+  function micLevel() {
+    if (!blow.an) return 0;
+    blow.an.getFloatTimeDomainData(blow.buf);
+    let sum = 0;
+    for (const v of blow.buf) sum += v * v;
+    const db = 20 * Math.log10(Math.sqrt(sum / blow.buf.length) + 1e-9);
+    if (Date.now() < blow.calibUntil) {
+      blow.calib.push(db);
+      return 0;
+    }
+    if (blow.calib.length) {
+      const sorted = blow.calib.sort((a, b) => a - b);
+      blow.floor = clamp(sorted[Math.floor(sorted.length / 2)], -75, -35);
+      blow.calib = [];
+    }
+    if (db < blow.floor) blow.floor += (db - blow.floor) * 0.05; // ruangan makin sepi: ikut turun pelan
+    return clamp((db - blow.floor - 10) / 22, 0, 1);
+  }
+  function blowLoop() {
+    blow.raf = requestAnimationFrame(blowLoop);
+    const raw = blow.mode === "mic" ? micLevel() : blow.hold ? 0.85 : 0;
+    blow.level = raw > blow.level ? raw : blow.level * 0.88 + raw * 0.12;
+    if (blow.level < 0.02) blow.level = 0;
+    $("bp-bubble").style.setProperty("--lv", blow.level.toFixed(3));
+    if (state?.phase !== "play") return;
+    const now = Date.now();
+    const lv = Math.round(blow.level * 100) / 100;
+    // kirim bila berubah, dan ulangi tiap 250 ms selama meniup (TV menganggap berhenti bila 0,7 dtk tanpa kabar)
+    if (now - blow.lastSent > 60 && (Math.abs(lv - blow.sent) > 0.03 || (lv > 0 && now - blow.lastSent > 250))) {
+      blow.lastSent = now;
+      blow.sent = lv;
+      send({ t: "move", x: lv });
+    }
+  }
+  function stopBlow() {
+    if (blow.raf) cancelAnimationFrame(blow.raf);
+    blow.raf = 0;
+    blow.stream?.getTracks().forEach((t) => t.stop());
+    blow.stream = null;
+    blow.an = null;
+    blow.hold = false;
+    if (blow.sent > 0) send({ t: "move", x: 0 });
+    blow.sent = -1;
+  }
+  function setBlowMode(mode) {
+    blow.mode = mode;
+    localStorage.setItem("msa-blow", mode);
+    $("bp-mode").textContent = mode === "mic" ? "Pakai tombol" : "Pakai tiupan";
+    $("bp-pad").classList.toggle("hold", mode === "hold");
+    $("bp-hint").innerHTML = mode === "mic" ? `${emo("🌬")} Tiup ke bawah HP!` : "Tekan dan tahan gelembungnya!";
+  }
+  $("br-ready").onclick = async () => {
+    buzz(30);
+    keepAwake();
+    if (blow.mode === "mic" && !(await startMic())) {
+      toast("Mikrofon tidak bisa dipakai, tekan dan tahan gelembungnya ya", 4500);
+      setBlowMode("hold");
+    }
+    send({ t: "ready" });
+  };
+  $("bp-mode").onclick = async () => {
+    if (blow.mode === "hold") {
+      if (await startMic()) setBlowMode("mic");
+      else toast("Mikrofon tidak bisa dipakai di HP ini");
+    } else setBlowMode("hold");
+  };
+  const bpPad = $("bp-pad");
+  bpPad.addEventListener("pointerdown", (e) => {
+    if (blow.mode !== "hold") return;
+    bpPad.setPointerCapture(e.pointerId);
+    blow.hold = true;
+    buzz(15);
+  });
+  for (const ev of ["pointerup", "pointercancel"]) bpPad.addEventListener(ev, () => (blow.hold = false));
+
+  function renderBlow(phase, v, mine) {
+    if (phase === "intro") {
+      $("br-ready").classList.toggle("hidden", v.ready);
+      $("br-waiting").classList.toggle("hidden", !v.ready);
+      setAlin($("br-alin"), v.ready ? "idle" : "crouch");
+      return show("s-blow-ready");
+    }
+    // HP yang tersambung ulang di tengah permainan: mikrofon belum menyala, minta dengan ketukan berikutnya
+    if (blow.mode === "mic" && !blow.stream && !renderBlow.asked) {
+      renderBlow.asked = true;
+      toast("Ketuk layar untuk menyalakan mikrofon", 3500);
+      document.addEventListener("pointerdown", () => startMic().then((ok) => ok || setBlowMode("hold")), { once: true });
+    }
+    setBlowMode(blow.mode);
+    setEmo($("bp-face"), mine.avatar);
+    $("bp-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    if (phase === "go") $("bp-hint").textContent = "Siap-siap… lihat TV!";
+    if (!blow.raf) blowLoop();
+    keepAwake();
+    show("s-blow-play");
+  }
+  renderBlow.asked = false;
+
+  // ---------- Kebun Alin: goyang HP = menyiram (kerasnya goyangan 0..1 sebagai "move"), tombol benih = menanam ----------
+  // Goyangan dari percepatan tanpa gravitasi (atau selisih antar bacaan bila HP tidak menyediakannya). Tekan-tahan
+  // penyiram selalu bisa dipakai (0,9), juga bila sensor gerak tidak ada.
+  const garden = { shake: 0, hold: false, level: 0, raf: 0, lastSent: 0, sent: -1, last: null, on: false, got: false, seedAt: 0 };
+  function onShake(e) {
+    garden.got = true;
+    const a = e.acceleration;
+    let mag;
+    if (a && a.x != null) mag = Math.hypot(a.x, a.y || 0, a.z || 0);
+    else {
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x == null) return;
+      const v = [g.x, g.y || 0, g.z || 0];
+      mag = garden.last ? Math.hypot(v[0] - garden.last[0], v[1] - garden.last[1], v[2] - garden.last[2]) : 0;
+      garden.last = v;
+    }
+    garden.shake = Math.max(garden.shake, clamp((mag - 2.5) / 9, 0, 1));
+  }
+  async function startShake() {
+    if (garden.on) return true;
+    if (!window.isSecureContext || !("DeviceMotionEvent" in window)) return false;
+    try {
+      const DME = /** @type {typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> }} */ (DeviceMotionEvent);
+      if (typeof DME.requestPermission === "function" && (await DME.requestPermission()) !== "granted") return false;
+    } catch {
+      return false;
+    }
+    window.addEventListener("devicemotion", onShake);
+    garden.on = true;
+    return true;
+  }
+  function gardenLoop() {
+    garden.raf = requestAnimationFrame(gardenLoop);
+    const raw = Math.max(garden.shake, garden.hold ? 0.9 : 0);
+    garden.shake *= 0.9;
+    garden.level = raw > garden.level ? raw : garden.level * 0.92 + raw * 0.08;
+    if (garden.level < 0.03) garden.level = 0;
+    $("gp-can").classList.toggle("watering", garden.level > 0.12);
+    $("gp-can").style.setProperty("--lv", garden.level.toFixed(3));
+    if (state?.phase !== "play") return;
+    const now = Date.now();
+    const lv = Math.round(garden.level * 100) / 100;
+    if (now - garden.lastSent > 60 && (Math.abs(lv - garden.sent) > 0.03 || (lv > 0 && now - garden.lastSent > 250))) {
+      garden.lastSent = now;
+      garden.sent = lv;
+      send({ t: "move", x: lv });
+    }
+  }
+  function stopGarden() {
+    if (garden.raf) cancelAnimationFrame(garden.raf);
+    garden.raf = 0;
+    if (garden.on) window.removeEventListener("devicemotion", onShake);
+    garden.on = false;
+    garden.hold = false;
+    if (garden.sent > 0) send({ t: "move", x: 0 });
+    garden.sent = -1;
+  }
+  $("gr-ready").onclick = async () => {
+    buzz(30);
+    keepAwake();
+    const ok = await startShake();
+    // sensor tidak ada / tidak mengirim data: cukup tekan-tahan penyiram
+    setTimeout(() => {
+      if (!ok || !garden.got) {
+        $("gp-hint").textContent = "Tekan dan tahan penyiramnya!";
+        $("gp-sub").classList.add("hidden");
+      }
+    }, 1500);
+    send({ t: "ready" });
+  };
+  const gpPad = $("gp-pad");
+  gpPad.addEventListener("pointerdown", (e) => {
+    gpPad.setPointerCapture(e.pointerId);
+    garden.hold = true;
+    buzz(15);
+  });
+  for (const ev of ["pointerup", "pointercancel"]) gpPad.addEventListener(ev, () => (garden.hold = false));
+  document.querySelectorAll(".seed-btn").forEach((/** @type {HTMLElement} */ b) => {
+    b.onclick = () => {
+      if (state?.phase !== "play" || Date.now() - garden.seedAt < 400) return;
+      garden.seedAt = Date.now();
+      buzz(20);
+      b.classList.remove("sown");
+      void b.offsetWidth;
+      b.classList.add("sown");
+      send({ t: "plant", seed: b.dataset.seed });
+    };
+  });
+
+  function renderGarden(phase, v, mine) {
+    if (phase === "intro") {
+      $("gr-ready").classList.toggle("hidden", v.ready);
+      $("gr-waiting").classList.toggle("hidden", !v.ready);
+      setAlin($("gr-alin"), v.ready ? "idle" : "crouch");
+      return show("s-garden-ready");
+    }
+    // tersambung ulang di tengah permainan: sensor dinyalakan dari ketukan berikutnya
+    if (!garden.on && !renderGarden.asked) {
+      renderGarden.asked = true;
+      document.addEventListener("pointerdown", () => startShake(), { once: true });
+    }
+    $("gp-can").style.color = mine.color;
+    $("gp-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    if (phase === "go") $("gp-hint").textContent = "Siap-siap… lihat TV!";
+    else if ($("gp-hint").textContent.startsWith("Siap")) $("gp-hint").textContent = garden.got ? "Goyang HP untuk menyiram!" : "Tekan dan tahan penyiramnya!";
+    document.querySelectorAll(".seed-btn").forEach((/** @type {HTMLButtonElement} */ b) => (b.disabled = phase !== "play"));
+    $("gp-full").classList.toggle("hidden", !v.full);
+    if (!garden.raf) gardenLoop();
+    keepAwake();
+    show("s-garden-play");
+  }
+
+  renderGarden.asked = false;
+
+  // ---------- Ingat Kartu: buka kartu saat giliran sendiri ----------
+  let mcSent = -1; // kartu yang baru diketuk (sebelum server membalas)
+  function renderCards(v, players) {
+    const grid = $("mc-grid");
+    grid.style.setProperty("--cols", v.cols);
+    if (grid.children.length !== v.cards.length) {
+      grid.replaceChildren(
+        ...v.cards.map((_, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "mc";
+          b.innerHTML = `<span class="mnum">${i + 1}</span>`;
+          b.onclick = () => {
+            const cur = state?.view;
+            if (!cur?.mine || cur.locked || cur.cards[i].face || mcSent === i) return;
+            mcSent = i;
+            buzz(20);
+            b.classList.add("up", "pending");
+            send({ t: "flip", i });
+          };
+          return b;
+        }),
+      );
+    }
+    mcSent = -1;
+    v.cards.forEach((c, i) => {
+      const b = /** @type {HTMLElement} */ (grid.children[i]);
+      if ((c.face ?? "") !== (b.dataset.face ?? "")) {
+        b.dataset.face = c.face ?? "";
+        b.innerHTML = c.face ? emo(c.face) : `<span class="mnum">${i + 1}</span>`;
+      }
+      b.classList.remove("pending");
+      b.classList.toggle("up", !!c.face);
+      b.classList.toggle("open", c.open);
+      b.classList.toggle("done", !!c.by);
+      const by = c.by && players.find((p) => p.pid === c.by);
+      b.style.setProperty("--c", by ? by.color : "#ffc145");
+    });
+    const turn = players.find((p) => p.pid === v.turn);
+    grid.classList.toggle("off", !v.mine || v.locked);
+    setEmo($("mc-who"), turn ? turn.avatar : "🃏");
+    $("mc-turn").innerHTML = v.mine ? (v.locked ? "Lihat TV…" : "<b>Giliranmu!</b> Buka dua kartu") : "";
+    if (!v.mine && turn) {
+      $("mc-turn").textContent = `Giliran ${turn.name}`;
+    }
+    show("s-cards");
+  }
+
+  // ---------- Joget Alin: tombol warna (pointerdown supaya secepat mungkin) ----------
+  document.querySelectorAll(".drum").forEach((/** @type {HTMLElement} */ b) => {
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (state?.phase !== "play") return;
+      send({ t: "tap", lane: Number(b.dataset.lane) });
+      buzz(12);
+      b.classList.remove("hit");
+      void b.offsetWidth;
+      b.classList.add("hit");
+    });
+  });
+  $("dr-ready").onclick = () => {
+    buzz(30);
+    keepAwake();
+    send({ t: "ready" });
+  };
+  function renderDance(phase, v, mine) {
+    if (phase === "intro") {
+      $("dr-ready").classList.toggle("hidden", v.ready);
+      $("dr-waiting").classList.toggle("hidden", !v.ready);
+      setAlin($("dr-alin"), v.ready ? "idle" : "crouch");
+      return show("s-dance-ready");
+    }
+    setEmo($("dp-avatar"), mine.avatar);
+    $("dp-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    document.querySelectorAll(".drum").forEach((b) => b.classList.toggle("off", phase !== "play"));
+    keepAwake();
+    show("s-dance-play");
+  }
+
+  // ---------- Lukis Bersama: menggambar dengan jari; goresan dikirim potongan kecil tiap 50 ms ----------
+  const pp = { c: 0, w: 1, drawing: false, prev: null, pending: [], fresh: false, round: 0, clearAt: 0, timer: 0, enabled: false };
+  const ppCanvas = $("pp-canvas");
+  const ppCtx = ppCanvas.getContext("2d");
+  Paint.redraw(ppCtx, []);
+  $("pp-colors").replaceChildren(
+    ...Paint.COLORS.map((col, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `pp-color${i === pp.c ? " sel" : ""}`;
+      b.style.setProperty("--c", col);
+      b.setAttribute("aria-label", i === Paint.COLORS.length - 1 ? "Penghapus (putih)" : `Warna ${i + 1}`);
+      b.onclick = () => {
+        pp.c = i;
+        buzz(10);
+        document.querySelectorAll(".pp-color").forEach((x, k) => x.classList.toggle("sel", k === i));
+      };
+      return b;
+    }),
+  );
+  $("pp-sizes").replaceChildren(
+    ...Paint.SIZES.map((_, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `pp-size${i === pp.w ? " sel" : ""}`;
+      b.style.setProperty("--s", `${10 + i * 10}px`);
+      b.setAttribute("aria-label", ["Kecil", "Sedang", "Besar"][i]);
+      b.onclick = () => {
+        pp.w = i;
+        buzz(10);
+        document.querySelectorAll(".pp-size").forEach((x, k) => x.classList.toggle("sel", k === i));
+      };
+      return b;
+    }),
+  );
+  function ppFlush() {
+    if (!pp.pending.length) return;
+    send({ t: "ink", c: pp.c, w: pp.w, n: pp.fresh, p: pp.pending });
+    pp.fresh = false;
+    pp.pending = [];
+  }
+  function ppPoint(e) {
+    const r = ppCanvas.getBoundingClientRect();
+    return [Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 1000) / 1000, Math.round(clamp((e.clientY - r.top) / r.height, 0, 1) * 1000) / 1000];
+  }
+  ppCanvas.addEventListener("pointerdown", (e) => {
+    if (!pp.enabled) return;
+    ppCanvas.setPointerCapture(e.pointerId);
+    ppFlush();
+    pp.drawing = true;
+    pp.fresh = true;
+    const pt = ppPoint(e);
+    pp.prev = Paint.seg(ppCtx, pp.c, pp.w, pt, null);
+    pp.pending.push(...pt);
+    if (!pp.timer) pp.timer = setInterval(ppFlush, 50);
+  });
+  ppCanvas.addEventListener("pointermove", (e) => {
+    if (!pp.drawing) return;
+    // titik di antara kejadian (layar cepat) supaya garis halus
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs.length ? evs : [e]) {
+      const pt = ppPoint(ev);
+      if (Math.abs(pt[0] - pp.prev[0]) + Math.abs(pt[1] - pp.prev[1]) < 0.004) continue;
+      pp.prev = Paint.seg(ppCtx, pp.c, pp.w, pt, pp.prev);
+      pp.pending.push(...pt);
+      if (pp.pending.length >= 200) ppFlush();
+    }
+  });
+  const ppEnd = () => {
+    if (!pp.drawing) return;
+    pp.drawing = false;
+    ppFlush();
+    clearInterval(pp.timer);
+    pp.timer = 0;
+  };
+  ppCanvas.addEventListener("pointerup", ppEnd);
+  ppCanvas.addEventListener("pointercancel", ppEnd);
+  // Hapus: ketuk dua kali (supaya tidak terhapus tidak sengaja)
+  $("pp-clear").onclick = () => {
+    if (!pp.enabled) return;
+    if (Date.now() - pp.clearAt > 2000) {
+      pp.clearAt = Date.now();
+      buzz(20);
+      return toast("Tekan Hapus sekali lagi untuk menghapus", 2000);
+    }
+    pp.clearAt = 0;
+    pp.pending = [];
+    Paint.redraw(ppCtx, []);
+    send({ t: "clear" });
+    buzz([20, 30, 20]);
+  };
+  $("pp-done").onclick = () => {
+    if (!pp.enabled) return;
+    ppEnd();
+    buzz(30);
+    send({ t: "done" });
+  };
+  function renderPaint(phase, v) {
+    // ronde baru atau HP baru tersambung: kanvas digambar ulang dari keadaan server
+    if (pp.round !== v.round) {
+      pp.round = v.round;
+      pp.pending = [];
+      Paint.redraw(ppCtx, v.art);
+    }
+    setEmo($("pp-emoji"), v.emoji);
+    $("pp-word").textContent = v.word;
+    pp.enabled = phase === "draw" && !v.done;
+    const cover = $("pp-cover");
+    cover.classList.toggle("hidden", pp.enabled);
+    if (phase === "gallery") cover.innerHTML = `${emo("🖼")}<span>Lihat pamerannya di TV!</span>`;
+    else if (v.done) cover.innerHTML = `${emo("✅")}<span>Bagus! Menunggu yang lain…</span>`;
+    if (!pp.enabled) ppEnd();
+    keepAwake();
+    show("s-paint");
+  }
+
+  function renderThrow(phase, v, mine) {
+    if (phase === "intro") {
+      $("tr-ready").classList.toggle("hidden", v.ready);
+      $("tr-waiting").classList.toggle("hidden", !v.ready);
+      setAlin($("tr-alin"), v.ready ? "idle" : "crouch");
+      return show("s-throw-ready");
+    }
+    setEmo($("tp-avatar"), mine.avatar);
+    $("tp-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    $("tp-ball").style.setProperty("--c", mine.color);
+    $("tp-hint").textContent = phase === "go" ? "Siap-siap… lihat TV!" : "Tarik ke atas, lalu lepas!";
+    tpPad.classList.toggle("off", phase !== "play");
+    keepAwake();
+    show("s-throw-play");
+  }
+
   // ---------- tampilan ----------
   let lastKey = "";
   function render() {
@@ -426,6 +937,14 @@
     const mine = players.find((p) => p.pid === pid) || me;
     if (state.gameId === "tangkap-buah" && ["intro", "go", "play"].includes(phase)) return renderFruit(phase, view, mine);
     if (state.gameId === "balap-putri" && ["intro", "go", "play"].includes(phase)) return renderRace(phase, view, mine);
+    if (state.gameId === "lempar-bola" && ["intro", "go", "play"].includes(phase)) return renderThrow(phase, view, mine);
+    if (state.gameId === "tiup-gelembung" && ["intro", "go", "play"].includes(phase)) return renderBlow(phase, view, mine);
+    if (state.gameId === "kebun-alin" && ["intro", "go", "play"].includes(phase)) return renderGarden(phase, view, mine);
+    if (state.gameId === "joget-alin" && ["intro", "go", "play"].includes(phase)) return renderDance(phase, view, mine);
+    stopBlow();
+    stopGarden();
+    renderGarden.asked = false;
+    renderBlow.asked = false;
     if (phase !== "go" && phase !== "play") stopMotion();
     if (phase === "lobby") {
       setEmo($("me-avatar"), mine.avatar);
@@ -435,6 +954,8 @@
     } else if (phase === "intro") show("s-intro");
     else if (phase === "question") renderQuestion(view);
     else if (phase === "reveal") renderReveal(view);
+    else if (phase === "cards") renderCards(view, players);
+    else if (phase === "draw" || phase === "gallery") renderPaint(phase, view);
     else if (phase === "end") renderEnd(players, mine);
   }
 
