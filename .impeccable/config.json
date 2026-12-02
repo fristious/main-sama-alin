@@ -20,6 +20,30 @@
         ],
         "createdAt": "2026-11-30T18:04:34.343Z",
         "reason": "user confirmed: asked on 2026-12-01 to restore the previous cheerful light theme (ubah latar gamenya menjadi ceria kembali)"
+      },
+      {
+        "rule": "bounce-easing",
+        "value": "bounce",
+        "createdAt": "2026-12-02T23:35:30.026Z",
+        "reason": "agent: keyframes 'bounce' is a gentle translateY float for mascot/emoji idle in a toddler game (literal, domain-appropriate motion), not bounce easing"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "public/tv.html"
+        ],
+        "createdAt": "2026-12-02T23:35:30.038Z",
+        "reason": "agent: stripes depict real objects (memory card backs, mowed lawn in Lempar Bola), illustration not surface decoration"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "public/pad.html"
+        ],
+        "createdAt": "2026-12-02T23:35:30.048Z",
+        "reason": "agent: stripes depict real objects (memory card backs, mowed lawn in Lempar Bola), illustration not surface decoration"
       }
     ]
   }

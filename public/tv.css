@@ -71,6 +71,8 @@ html {
 .step {
   font-size: 1.9rem;
   font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
   margin-bottom: 1.2vh !important;
 }
 
@@ -104,6 +106,8 @@ html {
 .lobby-right h2 {
   margin: 0 0 3vh;
   font-size: 2.6rem;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 .players-grid {
@@ -349,8 +353,10 @@ html {
 .conn {
   left: 50%;
   right: auto;
+  top: auto;
+  bottom: 4vh; /* di bawah: tidak menumpuk dengan petunjuk suara di kanan atas */
   transform: translateX(-50%);
-  background: var(--bad);
+  background: #c8304a; /* merah lebih tua dari --bad supaya teks putih terbaca (>= 4.5:1) */
 }
 
 #confetti {
@@ -497,7 +503,8 @@ html {
   padding: 2vh 3vw;
   border-radius: 999px;
   background: #fff;
-  box-shadow: var(--shadow), inset 0 -10px 0 var(--c, #ffc145);
+  /* bibir bawah berwarna pemain, seperti tombol mainan (bukan garis aksen di dalam kartu) */
+  box-shadow: 0 10px 0 var(--c, #ffc145), 0 18px 30px rgba(43, 33, 64, 0.18);
   font-size: 4rem;
   font-weight: 800;
   transform: translate(-50%, -50%);
