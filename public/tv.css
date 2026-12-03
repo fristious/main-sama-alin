@@ -727,7 +727,8 @@ html {
   height: 30vh;
 }
 /* Animasi berpikir memperlihatkan seluruh badan (pose lain sebatas dada): dibuat lebih tinggi supaya wajah sama besar */
-.play-alin .alin[data-pose="berpikir-anim"] {
+.play-alin .alin[data-pose="berpikir-anim"],
+.play-alin .alin[data-pose="tepuk-anim"] {
   height: 44vh;
 }
 .play-alin .bubble {

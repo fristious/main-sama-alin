@@ -83,7 +83,7 @@
       preload() {
         for (const e of ["🍓", "🦋", "🐝", "🌼"]) this.load.svg(`e-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 160, height: 160 });
         for (const p of ALIN_POSES) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
-        AlinAnim.preload(this, ["idle", "sorak"]);
+        AlinAnim.preload(this, ["idle", "sorak", "senang"]);
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 80, height: 80 });
       }
 

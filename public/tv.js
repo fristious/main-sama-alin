@@ -275,7 +275,7 @@
       setTimeout(() => {
         playSample("sfx/benar", { gain: 0.9 });
         confetti(50);
-        setAlin($("mem-alin-img"), "senang");
+        setAlin($("mem-alin-img"), "tepuk-anim");
         bubble($("mem-bubble"), "Yeay, betul!");
       }, 450);
     } else if (e.t === "miss") {
@@ -1205,7 +1205,7 @@
         if (renderAnom.said !== v.round) {
           renderAnom.said = v.round;
           const anyRight = Object.values(v.results || {}).some(Boolean);
-          setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
+          setAlin($("play-alin"), anyRight ? "tepuk-anim" : "kaget-lucu");
           // "Yeay, betul!"/"Ups!" dulu, lalu penjelasan bedanya
           bubble($("play-bubble"), anyRight ? "Yeay, betul!" : "Ups! Coba lagi ya");
           const round = v.round;
@@ -1225,7 +1225,7 @@
         if (isNewQuestion) startTimer(v.askMs);
       } else {
         const anyRight = Object.values(v.results || {}).some(Boolean);
-        setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
+        setAlin($("play-alin"), anyRight ? "tepuk-anim" : "kaget-lucu");
         bubble($("play-bubble"), anyRight ? "Pintar!" : "Ups! Coba lagi ya");
         stopTimer();
       }
@@ -1244,7 +1244,7 @@
       subj.className = "subject emoji reveal";
       $("subject-name").textContent = `${v.name}!`;
       const anyRight = Object.values(v.results || {}).some(Boolean);
-      setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
+      setAlin($("play-alin"), anyRight ? "tepuk-anim" : "kaget-lucu");
       bubble($("play-bubble"), anyRight ? "Yeay, betul!" : "Ups! Coba lagi ya");
       stopTimer();
     }
@@ -1350,7 +1350,7 @@
   } catch {}
   // rekaman Alin dimuat di awal (±300 KB) supaya langsung terdengar
   Object.values(VOICE).forEach((f) => load(`alin/${f}`).catch(() => {}));
-  alinPreload(["jump-3", "berpikir-anim", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak-anim", "hadiah"]);
+  alinPreload(["jump-3", "berpikir-anim", "bingung", "tepuk-anim", "kaget-lucu", "crouch", "kaca-pembesar", "sorak-anim", "hadiah"]);
   // Unduh Phaser di latar setelah lobi tampil (dipakai semua game arena; disimpan browser 30 hari).
   // Skrip tiap arena sendiri kecil dan baru diunduh saat game-nya dimulai (loadArena).
   setTimeout(() => {

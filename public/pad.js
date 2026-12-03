@@ -1373,7 +1373,7 @@
     const icon = $("r-icon");
     icon.classList.add("hidden");
     if (renderReveal.last !== state.view) {
-      const happy = ["jempol", "senang", "tertawa"];
+      const happy = ["jempol", "tepuk-anim", "tertawa"];
       setAlin($("r-alin"), v.ok ? happy[Math.floor(Math.random() * happy.length)] : v.mine ? "kaget-lucu" : "bingung");
     }
     if (v.ok) {
@@ -1407,6 +1407,6 @@
     show("s-end");
   }
 
-  alinPreload(["jempol", "senang", "tertawa", "kaget-lucu", "bingung", "idle", "sorak-anim", "hati", "crouch", "kaca-pembesar"]);
+  alinPreload(["jempol", "tepuk-anim", "tertawa", "kaget-lucu", "bingung", "idle", "sorak-anim", "hati", "crouch", "kaca-pembesar"]);
   connect();
 })();
