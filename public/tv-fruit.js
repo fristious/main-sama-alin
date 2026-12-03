@@ -212,7 +212,9 @@
       alinPose(pose) {
         const a = this.alin;
         if (pose === "run") {
-          if (!a.anims.isPlaying) a.play("alin-lari");
+          a.alinPose = "run";
+          // ganti ke lari juga bila animasi lain (mis. diam) sedang berjalan
+          if (a.anims.currentAnim?.key !== "alin-lari" || !a.anims.isPlaying) a.play("alin-lari");
           a.setScale((ALIN_H * 1.05) / RUN_FH);
           return;
         }

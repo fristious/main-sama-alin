@@ -293,6 +293,16 @@ hanya memuat emoji/alin/paint/tv.js + Phaser; tiap game mengunduh skripnya sendi
 - Catatan versi uji: `server.js` dipasang sebagai satu berkas; ubah dengan editor yang menulis di tempat (bukan `sed -i`), atau
   `docker restart main-sama-alin-uji`.
 
+## Kereta kencana Balap Putri (2026-12-03)
+
+- Sumber: `assets/race/kereta-sheet.png` (6 warna, tampak belakang, putri + kuda, sudah transparan) → `tools/kereta_lari.py` →
+  `public/race/kereta-lari.webp` (grid 4 frame × 6 warna, frame 300×323). Kaki belakang kuda dianimasikan sendiri: bagian bawah kaki
+  kiri lalu kanan dimampatkan ke atas (kuku terangkat 24 px), frame 1/3 = kaki normal.
+- `tv-race.js`: `SPRITES.kereta` + `KERETA` (fw/fh/frames/colors/fps). Warna urut per pemain: biru, kuning, hijau, ungu, oranye, merah,
+  lalu mengulang (pemain 7-8). Tanpa tint. Animasi kaki mengikuti laju (`timeScale = v/BASE_SPEED`, berhenti saat diam).
+  Hewan pemain di atas mahkota putri, nama di atasnya. `RaceGame.debug()` kini juga melapor frame kaki & animasi Alin.
+- Perbaikan: Alin di Balap Putri/Tangkap Buah tidak mau berlari selama animasi diam berjalan (cek `isPlaying` lama).
+
 ## Menjalankan dan deploy
 
 - **Versi uji** (2026-12-01): `https://main.fristious.my.id:8443/tv` (Wi-Fi rumah) atau `https://fristious.my.id/main-uji/tv` (internet, lewat Cloudflare). Container

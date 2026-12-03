@@ -35,7 +35,11 @@
   //   (diberi warna pemain lewat tint). putri: kepala/badan putri yang duduk di kereta (±200x200); bila diisi, hewan pemain
   //   tampil kecil di sampingnya. istana: gerbang istana tampak depan (±1200x700). latar: langit + bukit di belakang
   //   cakrawala, 1920x400 (tepi bawah = cakrawala).
-  const SPRITES = { kereta: null, putri: null, istana: null, latar: null };
+  const SPRITES = { kereta: "race/kereta-lari.webp", putri: null, istana: null, latar: null };
+  // Kereta kencana bergambar (tools/kereta_lari.py dari assets/race/kereta-sheet.png): grid 4 frame x 6 warna, putri & kuda
+  // sudah di dalam gambar (tanpa tint). Warna diurutkan per pemain (biru, kuning, hijau, ungu, oranye, merah, lalu mengulang);
+  // 4 frame = kaki belakang kuda bergantian terangkat, kecepatannya mengikuti laju kereta.
+  const KERETA = { fw: 300, fh: 323, frames: 4, colors: 6, fps: 9 };
 
   const ITEM = {
     star: { emoji: "⭐", pts: 1, size: 175 },
@@ -150,7 +154,11 @@
         for (const pose of ["idle", "jump-3", "sorak"]) this.load.image(`alin-${pose}`, `${BASE}alin/${pose}.webp`);
         this.load.spritesheet("alin-run", `${BASE}alin/lari-3d.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
         AlinAnim.preload(this, ["idle", "sorak"]);
-        for (const [k, path] of Object.entries(SPRITES)) if (path) this.load.image(`sp-${k}`, `${BASE}${path}`);
+        for (const [k, path] of Object.entries(SPRITES)) {
+          if (!path) continue;
+          if (k === "kereta") this.load.spritesheet("sp-kereta", `${BASE}${path}`, { frameWidth: KERETA.fw, frameHeight: KERETA.fh });
+          else this.load.image(`sp-${k}`, `${BASE}${path}`);
+        }
       }
 
       create() {
@@ -351,22 +359,33 @@
 
       makeCar(p, i, n) {
         const c = this.add.container(0, 0).setDepth(5);
-        const body = SPRITES.kereta
-          ? this.add.image(0, 0, "sp-kereta").setTint(Phaser.Display.Color.HexStringToColor(p.color).color)
-          : this.add.image(0, 0, this.carTexture(p.color));
+        const ci = i % KERETA.colors;
+        let body;
+        if (SPRITES.kereta) {
+          const key = `kereta-${ci}`;
+          if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers("sp-kereta", { start: ci * KERETA.frames, end: ci * KERETA.frames + KERETA.frames - 1 }), frameRate: KERETA.fps, repeat: -1 });
+          body = this.add.sprite(0, 0, "sp-kereta", ci * KERETA.frames);
+          body.play({ key, startFrame: i % KERETA.frames });
+          body.anims.pause();
+        } else body = this.add.image(0, 0, this.carTexture(p.color));
         body.setOrigin(0.5, 1);
         body.setDisplaySize(CAR_TEX_W, CAR_TEX_W * (body.height / body.width));
         const top = -body.displayHeight; // atap kereta
         /** @type {Phaser.GameObjects.GameObject[]} */
         const parts = [body];
-        if (SPRITES.putri) {
+        let nameY = top - 40;
+        if (SPRITES.kereta) {
+          // putri sudah ada di gambar kereta: hewan pemain di atas mahkotanya, nama di atasnya
+          parts.push(this.add.image(0, top - 4, `a-${code(p.avatar)}`).setOrigin(0.5, 1).setDisplaySize(64, 64));
+          nameY = top - 72;
+        } else if (SPRITES.putri) {
           parts.push(this.add.image(0, top + 96, "sp-putri").setDisplaySize(100, 100));
           parts.push(this.add.image(66, top + 50, `a-${code(p.avatar)}`).setDisplaySize(56, 56));
         } else {
           parts.push(this.add.image(0, top + 96, `a-${code(p.avatar)}`).setDisplaySize(82, 82));
           parts.push(this.add.image(0, top - 8, `e-${code("👑")}`).setDisplaySize(52, 52));
         }
-        const name = this.add.text(0, top - 40, p.name, { fontFamily: "'Baloo 2', sans-serif", fontSize: "34px", fontStyle: "800", color: "#ffffff", stroke: "#2b2140", strokeThickness: 8 }).setOrigin(0.5, 1);
+        const name = this.add.text(0, nameY, p.name, { fontFamily: "'Baloo 2', sans-serif", fontSize: "34px", fontStyle: "800", color: "#ffffff", stroke: "#2b2140", strokeThickness: 8 }).setOrigin(0.5, 1);
         parts.push(name);
         c.add(parts);
         c.car = body;
@@ -433,7 +452,9 @@
       alinPose(pose) {
         const a = this.alin;
         if (pose === "run") {
-          if (!a.anims.isPlaying) a.play("alin-lari");
+          a.alinPose = "run";
+          // ganti ke lari juga bila animasi lain (mis. diam) sedang berjalan
+          if (a.anims.currentAnim?.key !== "alin-lari" || !a.anims.isPlaying) a.play("alin-lari");
           a.setScale(210 / RUN_FH);
           return;
         }
@@ -764,6 +785,14 @@
           } else c.angle = c.steerS * 7;
           c.setScale(c.sc * (Math.abs(sx) < 0.15 ? 0.15 * Math.sign(sx || 1) : sx), c.sc);
           c.car.y = c.boostT > 0 ? Math.sin(performance.now() / 40) * 4 : 0;
+          // kaki kuda berlari mengikuti laju kereta (berhenti di frame awal saat diam)
+          const legs = c.car.anims;
+          if (legs) {
+            if (c.v > 30) {
+              legs.timeScale = clamp(c.v / BASE_SPEED, 0.4, 1.8);
+              if (legs.isPaused) legs.resume();
+            } else if (!legs.isPaused) legs.pause();
+          }
           const m = this.mini.get(c.pid);
           if (m) m.setPosition(this.miniX, 960 - (clamp(c.d, 0, TRACK) / TRACK) * 700);
         }
@@ -911,7 +940,7 @@
     },
     debug() {
       if (!scene) return { scene: false, pendingStart };
-      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, objs: scene.children.length, fps: Math.round(scene.game.loop.actualFps), drawMs: Math.round((scene.cpuMs || 0) * 100) / 100, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), lx: Math.round(c.lx * 100) / 100, fin: c.place })) };
+      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, objs: scene.children.length, fps: Math.round(scene.game.loop.actualFps), drawMs: Math.round((scene.cpuMs || 0) * 100) / 100, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), lx: Math.round(c.lx * 100) / 100, fin: c.place, kaki: c.car.anims?.currentFrame?.index ?? null })), alin: scene.alin?.anims.currentAnim?.key ?? null, alinMain: !!scene.alin?.anims.isPlaying };
     },
     destroy() {
       game?.destroy(true);
