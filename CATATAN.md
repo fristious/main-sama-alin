@@ -257,6 +257,17 @@ hanya memuat emoji/alin/paint/tv.js + Phaser; tiap game mengunduh skripnya sendi
   - TV melapor `{t:"arena"}` saat siap dan `{t:"catch", pid, pts}`;
   - fase: intro (Siap) → go 4,3 dtk (hitungan 1-2-3 mengikuti suara Alin, tv.js COUNT_AT) → play 60 dtk → end.
 
+## Layar pembuka (splash video)
+
+- TV membuka dengan video logo `public/video/splash.mp4` (dari video pengguna `assets/video/splash-asli.mp4`, H.264 Main 720p CRF 26,
+  faststart, 2,3 MB) + poster `splash.webp`. Diputar **tanpa suara** dan berulang (browser TV melarang suara sebelum tombol ditekan).
+- Tombol apa pun di remote / ketuk: suara menyala (AudioContext.resume), splash memudar ke lobi, Alin menyapa "Halo! Ayo main sama
+  Alin!". Selama splash, balon lobi tanpa suara dan petunjuk "Tekan OK untuk suara" disembunyikan.
+- TV dimuat ulang di tengah permainan (fase bukan lobby) → splash langsung ditutup tanpa menunggu OK.
+- Server mendukung permintaan Range (206) untuk video (Safari/iOS dan sebagian browser TV mewajibkannya); `video/` disimpan 30 hari.
+- Catatan versi uji: `server.js` dipasang sebagai satu berkas; ubah dengan editor yang menulis di tempat (bukan `sed -i`), atau
+  `docker restart main-sama-alin-uji`.
+
 ## Menjalankan dan deploy
 
 - **Versi uji** (2026-12-01): `https://main.fristious.my.id:8443/tv` (Wi-Fi rumah) atau `https://fristious.my.id/main-uji/tv` (internet, lewat Cloudflare). Container

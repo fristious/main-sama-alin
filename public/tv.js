@@ -20,7 +20,7 @@
   }
   // Petunjuk "tekan OK untuk suara" hanya di lobi, supaya tidak menutupi permainan.
   function checkSound() {
-    const need = ctx && ctx.state !== "running" && (!state || state.phase === "lobby");
+    const need = !splashOn && ctx && ctx.state !== "running" && (!state || state.phase === "lobby");
     $("sound-hint").classList.toggle("hidden", !need);
   }
   async function load(name) {
@@ -160,6 +160,28 @@
     el.dataset.said = "1";
     return voice ? alinVoice(VOICE[text]) : Promise.resolve(0);
   }
+  // ---------- layar pembuka (video) ----------
+  const splash = $("splash");
+  let splashOn = !!splash;
+  if (splash && matchMedia("(prefers-reduced-motion: reduce)").matches) $("splash-video").removeAttribute("autoplay");
+  /** Tutup layar pembuka. withSound: tombol ditekan -> suara menyala dan Alin menyapa di lobi. */
+  function closeSplash(withSound) {
+    if (!splashOn) return;
+    splashOn = false;
+    splash.classList.add("out");
+    setTimeout(() => {
+      $("splash-video").pause();
+      splash.remove();
+    }, 700);
+    if (!withSound) return checkSound();
+    unlock();
+    Promise.resolve(ctx?.resume()).then(() => {
+      delete $("lobby-bubble").dataset.said;
+      setTimeout(lobbyBubble, 500);
+    });
+  }
+  splash?.addEventListener("click", () => closeSplash(true));
+
   let joinHold = 0; // selama "Hore, ada teman baru!" balon lobi tidak diganti
   let pilihSaid = false; // "Pilih game di HP" cukup diucapkan sekali per kunjungan lobi
   let starVoiceAt = 0;
@@ -167,6 +189,11 @@
     if (!state || state.phase !== "lobby" || Date.now() < joinHold) return;
     const n = state.players.length;
     const text = n ? "Yeay! Pilih game di HP ya" : "Halo! Ayo main sama Alin!";
+    // Selama layar pembuka: tulisan saja; sapaan bersuara setelah OK (closeSplash)
+    if (splashOn) {
+      $("lobby-bubble").textContent = text;
+      return;
+    }
     const voice = !n || !pilihSaid;
     if (n && voice && $("lobby-bubble").textContent !== text) pilihSaid = true;
     bubble($("lobby-bubble"), text, { voice });
@@ -194,6 +221,8 @@
       $("join-url").textContent = m.joinUrl.replace(/^https?:\/\//, "").replace(/\/\?r=.*$/, "");
     } else if (m.t === "state") {
       state = m;
+      // TV dimuat ulang di tengah permainan: langsung ke permainan tanpa layar pembuka
+      if (splashOn && m.phase !== "lobby") closeSplash(false);
       render();
     } else if (m.t === "event") onEvent(m.ev);
     else if (m.t === "input") arenaEngine()?.input(m.pid, m.x);
@@ -1305,6 +1334,11 @@
 
   // ---------- remote TV ----------
   document.addEventListener("keydown", (e) => {
+    if (splashOn) {
+      // tombol apa pun di layar pembuka: suara menyala, masuk lobi (tidak langsung memulai game)
+      e.preventDefault();
+      return closeSplash(true);
+    }
     unlock();
     if (["Enter", "NumpadEnter", " "].includes(e.key) || e.keyCode === 23) {
       if (state && (state.phase === "lobby" || state.phase === "end") && state.players.length) send({ t: "start" });

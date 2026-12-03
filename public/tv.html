@@ -8,6 +8,12 @@
   <link rel="stylesheet" href="tv.css">
 </head>
 <body>
+  <!-- Layar pembuka: video logo diputar tanpa suara (browser TV melarang suara sebelum ada tombol ditekan).
+       OK di remote (atau ketuk) menyalakan suara lalu masuk ke lobi. -->
+  <div id="splash" class="splash" role="button" tabindex="0" aria-label="Tekan OK untuk mulai">
+    <video id="splash-video" class="splash-video" src="video/splash.mp4" poster="video/splash.webp" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
+    <p class="splash-cta"><span class="ok-key">OK</span> Tekan OK untuk mulai</p>
+  </div>
   <div class="ice" aria-hidden="true"><i class="snow far"></i><i class="snow near"></i><i class="bank"></i></div>
   <main id="app">
     <!-- Lobi -->

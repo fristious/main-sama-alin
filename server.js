@@ -3,6 +3,7 @@
 // Satu proses Node: berkas statis + WebSocket /ws. Semua keadaan permainan ada di memori (ruang hilang saat restart).
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
+import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
@@ -34,7 +35,7 @@ function lanIp() {
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".m4a": "audio/mp4", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json",
-  ".woff2": "font/woff2", ".webp": "image/webp",
+  ".woff2": "font/woff2", ".webp": "image/webp", ".mp4": "video/mp4",
 };
 
 // Sidik isi berkas untuk alamat skrip/CSS di halaman (tv.js?v=1a2b3c4d). Cloudflare mengganti "no-cache" kita dengan
@@ -62,16 +63,33 @@ async function stampHtml(html) {
   return html;
 }
 
-async function serveFile(res, file, extraHeaders = {}) {
+async function serveFile(res, file, extraHeaders = {}, req = null) {
   try {
     const st = await stat(file);
     if (!st.isFile()) throw new Error("bukan berkas");
     // Aset besar yang jarang berubah (Phaser, emoji, suara, logo) disimpan browser 30 hari; halaman & skrip game selalu dicek ulang.
     const rel = path.relative(PUBLIC, file);
-    const longCache = /^(vendor|emoji|sounds|alin)\//.test(rel) || /^logo\./.test(rel);
+    const longCache = /^(vendor|emoji|sounds|alin|video)\//.test(rel) || /^logo\./.test(rel);
     const cache = longCache ? "public, max-age=2592000" : "no-cache";
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": cache, ...extraHeaders });
-    res.end(path.extname(file) === ".html" ? await stampHtml(await readFile(file, "utf8")) : await readFile(file));
+    const headers = { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": cache, ...extraHeaders };
+    if (path.extname(file) === ".html") {
+      res.writeHead(200, headers);
+      return res.end(await stampHtml(await readFile(file, "utf8")));
+    }
+    // Permintaan sebagian (Range): pemutar video di Safari/iOS dan sebagian browser TV mewajibkannya.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req?.headers.range ?? "");
+    if (range && (range[1] || range[2])) {
+      let start = range[1] ? Number(range[1]) : Math.max(0, st.size - Number(range[2]));
+      let end = range[1] && range[2] ? Math.min(Number(range[2]), st.size - 1) : st.size - 1;
+      if (start > end || start >= st.size) {
+        res.writeHead(416, { "Content-Range": `bytes */${st.size}` });
+        return res.end();
+      }
+      res.writeHead(206, { ...headers, "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${st.size}`, "Content-Length": end - start + 1 });
+      return createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...headers, "Accept-Ranges": "bytes", "Content-Length": st.size });
+    res.end(await readFile(file));
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Tidak ditemukan");
@@ -99,7 +117,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(403);
     return res.end();
   }
-  return serveFile(res, file);
+  return serveFile(res, file, {}, req);
 });
 
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024 });
