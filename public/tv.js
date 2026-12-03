@@ -99,6 +99,33 @@
     "Hebat semua!": "13-hebat",
     "Main lagi yuk!": "14-main-lagi",
     "Ayo tangkap buahnya!": "15-tangkap",
+    // rekaman 16-41 (DAFTAR REKAMAN.txt di NAS); selama filenya belum ada, balon kata tampil tanpa suara
+    "Ayo cari pasangannya!": "16-cari-pasangan",
+    "Hmm… belum sama": "17-belum-sama",
+    "Ayo menggambar!": "18-menggambar",
+    "Wah, bagus semua!": "19-bagus-semua",
+    "Ayo balapan ke istana!": "20-balapan",
+    "Ayo lempar bolanya!": "21-lempar",
+    "Ayo tiup gelembungnya!": "22-tiup",
+    "Ayo berkebun bersama!": "23-berkebun",
+    "Ayo joget sama Alin!": "24-joget-alin",
+    "Ayo joget!": "25-joget",
+    "Diam! Jadi patung!": "26-diam",
+    "Hebat, semua jadi patung!": "27-semua-patung",
+    "Hihi, ada yang goyang!": "28-ada-goyang",
+    "Mana yang beda?": "29-mana-beda",
+    "Yang ini terbalik!": "30-terbalik",
+    "Yang ini miring!": "31-miring",
+    "Yang ini menghadap ke arah lain!": "32-hadap-lain",
+    "Yang ini lebih besar!": "33-lebih-besar",
+    "Yang ini lebih kecil!": "34-lebih-kecil",
+    "Yang ini warnanya beda!": "35-warna-beda",
+    "Yang ini gambarnya beda!": "36-gambar-beda",
+    "Ayo susun bersama!": "37-susun",
+    "Alin bantu ya!": "38-alin-bantu",
+    "Ayo tulis hurufnya!": "39-tulis-huruf",
+    "Ayo tulis angkanya!": "40-tulis-angka",
+    "Tulisannya bagus!": "41-tulisan-bagus",
   };
   let voiceSrc = null;
   /** Putar satu rekaman Alin (yang sebelumnya dihentikan supaya tidak bertumpuk). Hasil: durasi detik (0 bila tidak diputar). */
@@ -226,7 +253,7 @@
       setTimeout(() => {
         sfx.miss();
         setAlin($("mem-alin-img"), "bingung");
-        bubble($("mem-bubble"), "Hmm… belum sama", { voice: false });
+        bubble($("mem-bubble"), "Hmm… belum sama");
       }, 450);
     } else if (e.t === "turn") sfx.join();
     else if (e.t === "theme") sfx.go();
@@ -417,7 +444,7 @@
       bar.style.transform = "scaleX(0)";
     }
     setAlin($("paint-alin-img"), phase === "gallery" ? "kagum" : "menunjuk");
-    bubble($("paint-bubble"), phase === "gallery" ? "Wah, bagus semua!" : "Ayo menggambar!", { voice: false });
+    bubble($("paint-bubble"), phase === "gallery" ? "Wah, bagus semua!" : "Ayo menggambar!");
   }
 
   // ---------- Ingat Kartu: meja kartu (CSS 3D), kartu berbalik saat dibuka ----------
@@ -500,7 +527,7 @@
         renderMemory.t = setTimeout(() => b.classList.add("hidden"), 1600);
       }
       setAlin($("mem-alin-img"), "menunjuk");
-      bubble($("mem-bubble"), "Ayo cari pasangannya!", { voice: false });
+      bubble($("mem-bubble"), "Ayo cari pasangannya!");
     }
   }
   renderMemory.t = 0;
@@ -656,7 +683,7 @@
       if (changed) {
         sign.className = "st-sign dance show";
         sign.innerHTML = `${emo("🎶")}<span>Joget!</span>`;
-        bubble($("st-bubble"), "Ayo joget!", { voice: false });
+        bubble($("st-bubble"), "Ayo joget!");
         statueMusic.play();
       }
       // Alin berjoget: ganti pose mengikuti ketukan lagu (±118 BPM, satu pose tiap 2 ketukan)
@@ -673,13 +700,13 @@
           sign.className = "st-sign freeze show";
           sign.innerHTML = `${emo("✋")}<span>Diam!</span>`;
           setAlin($("st-alin"), "kaget-lucu");
-          bubble($("st-bubble"), "Diam! Jadi patung!", { voice: false });
+          bubble($("st-bubble"), "Diam! Jadi patung!");
         }
       } else if (phase === "result" && changed) {
         const anyMoved = v.moved.length > 0;
         const allStill = players.filter((p) => p.online).every((p) => v.still.includes(p.pid));
         setAlin($("st-alin"), allStill ? "sorak" : "tertawa");
-        bubble($("st-bubble"), allStill ? "Hebat, semua jadi patung!" : anyMoved ? "Hihi, ada yang goyang!" : "Hebat!", { voice: false });
+        bubble($("st-bubble"), allStill ? "Hebat, semua jadi patung!" : anyMoved ? "Hihi, ada yang goyang!" : "Hebat semua!");
         sign.className = "st-sign result show";
         sign.innerHTML = allStill ? `${emo("🗿")}<span>Patung hebat!</span>` : `${emo("😆")}<span>Hihi!</span>`;
       }
@@ -980,12 +1007,15 @@
       wr.said = sayKey;
       if (phase === "write") {
         setAlin($("wr-alin"), "menunjuk");
-        bubble($("wr-bubble"), v.count ? `Ayo tulis angka ${v.ch}!` : `Ayo tulis huruf ${v.ch}!`, { voice: false });
-        say(v.count ? `Angka ${v.ch}` : `Huruf ${v.ch}. ${v.ch} untuk ${v.word}`);
+        // rekaman Alin umum ("Ayo tulis hurufnya!"), lalu nama hurufnya lewat suara TV (bila ada)
+        const round = v.round;
+        bubble($("wr-bubble"), v.count ? "Ayo tulis angkanya!" : "Ayo tulis hurufnya!").then((d) =>
+          setTimeout(() => state?.phase === "write" && state.view.round === round && say(v.count ? `Angka ${v.ch}` : `Huruf ${v.ch}. ${v.ch} untuk ${v.word}`), d ? d * 1000 + 200 : 0),
+        );
       } else {
         const any = Object.keys(v.done || {}).length > 0;
         setAlin($("wr-alin"), any ? "sorak" : "bingung");
-        bubble($("wr-bubble"), any ? "Tulisannya bagus!" : "Ayo coba lagi ya", { voice: false });
+        bubble($("wr-bubble"), any ? "Tulisannya bagus!" : "Ups! Coba lagi ya");
       }
     }
   }
@@ -1033,10 +1063,10 @@
       pz.said = sayKey;
       if (phase === "build") {
         setAlin($("pz-alin"), "menunjuk");
-        bubble($("pz-bubble"), "Ayo susun bersama!", { voice: false });
+        bubble($("pz-bubble"), "Ayo susun bersama!");
       } else {
         setAlin($("pz-alin"), "sorak");
-        bubble($("pz-bubble"), v.helped ? "Alin bantu ya!" : "Hebat semua!", { voice: !v.helped });
+        bubble($("pz-bubble"), v.helped ? "Alin bantu ya!" : "Hebat semua!");
       }
     }
     $("pz-players").replaceChildren(
@@ -1143,7 +1173,7 @@
       renderAnom(phase, v, players, isNewQuestion);
       if (phase === "question") {
         setAlin($("play-alin"), "kaca-pembesar");
-        bubble($("play-bubble"), "Mana yang beda?", { voice: false });
+        bubble($("play-bubble"), "Mana yang beda?");
         renderAnom.said = 0;
         if (isNewQuestion) startTimer(v.askMs);
       } else {
@@ -1158,8 +1188,8 @@
           setTimeout(() => {
             if (!state || state.phase !== "reveal" || state.view.round !== round) return;
             setAlin($("play-alin"), "menunjuk");
-            bubble($("play-bubble"), `Yang ini ${v.text}!`, { voice: false });
-            say(`Yang ini ${v.text}`);
+            // rekaman Alin bila ada, selain itu suara TV (bila ada)
+            bubble($("play-bubble"), `Yang ini ${v.text}!`).then((d) => d || say(`Yang ini ${v.text}`));
           }, 1800);
         }
       }

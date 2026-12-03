@@ -63,7 +63,11 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
   lalu "Main lagi yuk!". Kuis Pintar: suara TTS jawaban (bila ada) menunggu 2,2 dtk setelah suara Alin.
 - SFX benar/salah (ElevenLabs, 2026-12-01): `public/sounds/sfx/benar.m4a` & `salah.m4a` (cadangan `benar-2`, `salah-2`; mp3 asli di
   `assets/elevenlabs/`). HP memutar saat pemain menjawab (event correct/wrong); TV saat reveal (benar bila ada yang benar, selain itu salah).
-- Ganti/tambah rekaman: taruh di folder NAS dengan nama yang sama, proses ulang, lalu build ulang container.
+- Ganti/tambah rekaman: taruh di folder NAS dengan nama yang sama, jalankan `tools/proses_suara.sh` (hanya yang baru/berubah;
+  versi `-a`/`-b` → yang pertama menurut abjad), lalu build ulang container.
+- 2026-12-03: kalimat 16-41 (balon kata game 5-14) ditambahkan ke `DAFTAR REKAMAN.txt` dan peta `VOICE`; pengguna memilih
+  merekam sendiri (bukan ElevenLabs). Selama filenya belum ada, balon tampil tanpa suara. Tulis Huruf memakai kalimat umum
+  ("Ayo tulis hurufnya!") lalu nama huruf lewat suara TV; penjelasan Tebak Anomali jatuh ke suara TV bila rekamannya belum ada.
 
 ## Yang perlu dilanjutkan
 
