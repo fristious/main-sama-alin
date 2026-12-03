@@ -404,10 +404,16 @@
         const beat = Math.floor(songT / BEAT);
         if (beat > this.beatDone && beat >= 0) {
           this.beatDone = beat;
-          this.alinPose(DANCE[(beat * 5 + Math.floor(beat / 4)) % DANCE.length]);
-          this.alin.setFlipX(Math.floor(beat / 2) % 2 === 1);
+          // Alin berjoget (animasi 30 frame, satu putaran = 4 ketukan; dimulai ulang tiap birama supaya tetap seirama)
+          if (this.textures.exists("alin-joget")) {
+            this.alinPose("joget");
+            if (beat % 4 === 0) this.alin.play("alin-joget");
+          } else {
+            this.alinPose(DANCE[(beat * 5 + Math.floor(beat / 4)) % DANCE.length]);
+            this.alin.setFlipX(Math.floor(beat / 2) % 2 === 1);
+          }
           this.alin.y = this.alinY;
-          this.tweens.add({ targets: this.alin, y: this.alinY - (beat % 2 ? 24 : 48), duration: BEAT * 300, yoyo: true, ease: "Quad.easeOut" });
+          this.tweens.add({ targets: this.alin, y: this.alinY - (beat % 2 ? 8 : 16), duration: BEAT * 300, yoyo: true, ease: "Quad.easeOut" });
           for (const r of this.hitRings) {
             r.setAlpha(1);
             this.tweens.add({ targets: r, alpha: 0.55, duration: BEAT * 800 });

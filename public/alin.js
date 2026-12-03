@@ -23,7 +23,12 @@
 
   // Animasi pose untuk arena Phaser. Pose "idle" = Alin diam bernapas dan berkedip (alin/diam.webp, dari GIF latar hijau
   // assets/alin/diam-hijau.gif lewat tools/kunci_hijau.py: grid 6x5, 30 frame 147x300, 10 fps). Pose lain tetap gambar diam.
-  const ANIMS = { idle: { key: "alin-diam", file: "diam", fw: 147, fh: 300, frames: 30, fps: 10 } };
+  // "joget": GIF latar hijau assets/alin/joget-hijau.gif -> alin/joget.webp (30 frame 162x300). 12,5 fps = satu putaran
+  // tepat 4 ketukan lagu Joget Alin (100 BPM). Versi <img> beranimasi: alin/joget-anim.webp (tools/ani_webp.py).
+  const ANIMS = {
+    idle: { key: "alin-diam", file: "diam", fw: 147, fh: 300, frames: 30, fps: 10 },
+    joget: { key: "alin-joget", file: "joget", fw: 162, fh: 300, frames: 30, fps: 12.5 },
+  };
   window.AlinAnim = {
     /** Panggil di preload() adegan. */
     preload(scene) {

@@ -563,7 +563,6 @@
 
   // ---------- Patung Joget: musik main = joget, musik berhenti = diam (layar CSS, tanpa Phaser) ----------
   const STATUE_PHASES = ["intro", "go", "dance", "freeze", "result"];
-  const DANCE_POSES = ["jump-1", "sorak", "jump-2", "tertawa"];
   /** Musik yang bisa dijeda dan dilanjutkan dari titik yang sama (berulang di akhir lagu). */
   const statueMusic = {
     src: /** @type {AudioBufferSourceNode | null} */ (null),
@@ -610,7 +609,6 @@
   };
   const stWiggle = new Map(); // pid -> waktu terakhir bergerak
   let stPoseTimer = 0;
-  let stPose = 0;
 
   function statueWiggle(pid, x) {
     if (x < 0.15) return;
@@ -715,11 +713,8 @@
         bubble($("st-bubble"), "Ayo joget!");
         statueMusic.play();
       }
-      // Alin berjoget: ganti pose mengikuti ketukan lagu (±118 BPM, satu pose tiap 2 ketukan)
-      const step = () => setAlin($("st-alin"), DANCE_POSES[stPose++ % DANCE_POSES.length]);
-      step();
-      stPoseTimer = setInterval(step, 1017);
-      $("st-alin").classList.add("st-dancing");
+      // Alin berjoget: WebP beranimasi (alin/joget-anim.webp, 30 frame x 68 ms = 4 ketukan lagu ±118 BPM)
+      setAlin($("st-alin"), "joget-anim");
     } else {
       $("st-alin").classList.remove("st-dancing");
       if (phase === "freeze") {

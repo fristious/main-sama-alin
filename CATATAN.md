@@ -46,6 +46,10 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
   (`AlinAnim.preload(scene)`, `AlinAnim.pose(scene, sprite, pose, tinggi)`): pose "idle" diputar sebagai animasi di keenam arena
   (Tangkap Buah, Balap Putri, Lempar Bola, Tiup Gelembung, Kebun, Joget); pose lain tetap gambar diam. Menambah animasi pose lain:
   proses GIF hijaunya dengan `kunci_hijau.py`, lalu tambahkan entri di `ANIMS` (alin.js); arena otomatis memakainya.
+- Animasi joget (2026-12-03): `assets/alin/joget-hijau.gif` → `kunci_hijau.py joget-hijau.gif joget.webp 300` → `public/alin/joget.webp`
+  (frame 162×300, 12,5 fps = 4 ketukan @100 BPM). Joget Alin (Phaser) memutarnya terus dan memulai ulang tiap birama.
+  Patung Joget (layar CSS) memakai WebP beranimasi `alin/joget-anim.webp` (`tools/ani_webp.py joget.webp 162 300 30 68 joget-anim.webp`,
+  68 ms/frame = 4 ketukan @±118 BPM) lewat `setAlin(el, "joget-anim")`.
 - Animasi lari di arena: `tools/kunci_hijau.py` (argumen bawaan = lari) (2026-12-03): GIF 3D berlatar hijau `assets/alin/run-hijau.gif` (30 frame) → chroma key → `public/alin/lari-3d.webp`
   (grid 6x5, frame 163×300; nama baru supaya cache 30 hari tidak memakai lembar lama). Dipakai Tangkap Buah & Balap Putri
   (`RUN_FW/RUN_FH/RUN_FRAMES`, 15 fps). Lembar lari lama (`run-sheet.png`, `potong_lari.py`) tidak dipakai lagi.
