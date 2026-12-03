@@ -16,9 +16,10 @@
   const GOLD = "🌟";
   // Alin berlari bolak-balik di bukit di belakang keranjang; melompat saat ada bintang emas tertangkap
   const ALIN_POSES = ["idle", "jump-3", "sorak"];
-  // Siklus lari 16 frame (assets/alin/run-sheet.png -> alin/run-strip.webp, tools/potong_lari.py)
-  const RUN_FW = 223;
-  const RUN_FH = 250;
+  // Siklus lari 30 frame gaya 3D (assets/alin/run-hijau.gif -> alin/lari-3d.webp, tools/lari_hijau.py), grid 6x5
+  const RUN_FW = 163;
+  const RUN_FH = 300;
+  const RUN_FRAMES = 30;
   const ALIN_FEET = 820; // Alin berlari di antara pohon baris tengah
   const ALIN_H = 165;
   const DOT_PX = 64; // ukuran tekstur titik percikan
@@ -80,7 +81,7 @@
       preload() {
         for (const e of [...FRUITS, GOLD]) this.load.svg(`f-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 120, height: 120 });
         for (const p of ALIN_POSES) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
-        this.load.spritesheet("alin-run", `${BASE}alin/run-strip.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
+        this.load.spritesheet("alin-run", `${BASE}alin/lari-3d.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
       }
 
@@ -196,7 +197,7 @@
       }
 
       makeAlin() {
-        this.anims.create({ key: "alin-lari", frames: this.anims.generateFrameNumbers("alin-run", { start: 0, end: 15 }), frameRate: 18, repeat: -1 });
+        this.anims.create({ key: "alin-lari", frames: this.anims.generateFrameNumbers("alin-run", { start: 0, end: RUN_FRAMES - 1 }), frameRate: 15, repeat: -1 });
         const a = this.add.sprite(W * 0.3, ALIN_FEET, "alin-idle").setOrigin(0.5, 1).setDepth(11);
         a.dir = 1;
         a.busy = false; // sedang melompat/bersorak

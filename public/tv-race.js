@@ -49,8 +49,10 @@
   const MEDALS = ["🥇", "🥈", "🥉", "🏅"];
   const RAINBOW = [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
   const SKY_HAZE = 0xf3e6ff; // warna kabut di kejauhan
-  const RUN_FW = 223;
-  const RUN_FH = 250;
+  // Siklus lari 30 frame gaya 3D (assets/alin/run-hijau.gif -> alin/lari-3d.webp, tools/lari_hijau.py), grid 6x5
+  const RUN_FW = 163;
+  const RUN_FH = 300;
+  const RUN_FRAMES = 30;
   const DOT_PX = 64; // ukuran tekstur titik percikan
   const code = (e) => Array.from(e).filter((c) => c !== "️").map((c) => c.codePointAt(0).toString(16)).join("-");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -146,7 +148,7 @@
         for (const e of emojis) this.load.svg(`e-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 160, height: 160 });
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
         for (const pose of ["idle", "jump-3", "sorak"]) this.load.image(`alin-${pose}`, `${BASE}alin/${pose}.webp`);
-        this.load.spritesheet("alin-run", `${BASE}alin/run-strip.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
+        this.load.spritesheet("alin-run", `${BASE}alin/lari-3d.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
         for (const [k, path] of Object.entries(SPRITES)) if (path) this.load.image(`sp-${k}`, `${BASE}${path}`);
       }
 
@@ -421,7 +423,7 @@
       }
 
       makeAlin() {
-        if (!this.anims.exists("alin-lari")) this.anims.create({ key: "alin-lari", frames: this.anims.generateFrameNumbers("alin-run", { start: 0, end: 15 }), frameRate: 18, repeat: -1 });
+        if (!this.anims.exists("alin-lari")) this.anims.create({ key: "alin-lari", frames: this.anims.generateFrameNumbers("alin-run", { start: 0, end: RUN_FRAMES - 1 }), frameRate: 15, repeat: -1 });
         this.alin = this.add.sprite(170, H - 20, "alin-idle").setOrigin(0.5, 1).setDepth(100000);
         this.alin.busy = false;
         this.alinPose("idle");

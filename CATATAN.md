@@ -42,7 +42,9 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
   `ERODE=6` untuk frame lari/jalan yang berdempetan) lalu `tools/ekspor_sprite.py`. Dijalankan di container Python + Pillow/SciPy
   (image lokal `msa-rembg`): `docker run --rm -v ~/main-sama-alin/assets/alin:/w -v ~/main-sama-alin/public:/p -v ~/main-sama-alin/tools:/s msa-rembg python /s/potong_sprite.py`.
 - Animasi lari di arena: lembar terpisah `assets/alin/run-sheet.png` (4×4 = 16 frame, transparan, dari pengguna) →
-  `tools/potong_lari.py` → `public/alin/run-strip.webp` (satu baris, frame 223×250, kaki rata bawah, kepala di tengah);
+  `tools/lari_hijau.py` (2026-12-03): GIF 3D berlatar hijau `assets/alin/run-hijau.gif` (30 frame) → chroma key → `public/alin/lari-3d.webp`
+  (grid 6x5, frame 163×300; nama baru supaya cache 30 hari tidak memakai lembar lama). Dipakai Tangkap Buah & Balap Putri
+  (`RUN_FW/RUN_FH/RUN_FRAMES`, 15 fps). Lembar lari lama (`run-sheet.png`, `potong_lari.py`) tidak dipakai lagi.
   Phaser `load.spritesheet` + anim `alin-lari` 18 fps, dibalik (flipX) saat berlari ke kiri.
 - Dipakai di: TV lobi (melambai + balon kata, melompat saat pemain masuk), pembuka Tebak Hewan (kaca pembesar),
   soal (bingung) / jawaban (senang atau kaget-lucu), kartu siap Tangkap Buah (jongkok → lompat), arena Phaser
