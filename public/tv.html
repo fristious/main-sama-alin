@@ -229,12 +229,16 @@
   <canvas id="confetti"></canvas>
   <script src="emoji.js"></script>
   <script src="alin.js"></script>
-  <script src="tv-fruit.js"></script>
-  <script src="tv-race.js"></script>
-  <script src="tv-throw.js"></script>
-  <script src="tv-blow.js"></script>
-  <script src="tv-garden.js"></script>
-  <script src="tv-dance.js"></script>
+  <!-- Skrip arena tidak dimuat di awal: tv.js memuatnya saat game itu dimulai (template tidak dijalankan/diunduh,
+       hanya daftar alamat yang sudah diberi ?v= oleh server). -->
+  <template id="arena-scripts">
+    <script src="tv-fruit.js"></script>
+    <script src="tv-race.js"></script>
+    <script src="tv-throw.js"></script>
+    <script src="tv-blow.js"></script>
+    <script src="tv-garden.js"></script>
+    <script src="tv-dance.js"></script>
+  </template>
   <script src="paint.js"></script>
   <script src="tv.js"></script>
 </body>

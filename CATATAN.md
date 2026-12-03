@@ -199,6 +199,13 @@ public/vendor/       phaser-4.2.1.min.js (Phaser 4, sejak 2026-12-01; nama berve
 assets/              Logo asli (logo-transparan.png) -> public/logo.webp & logo.png
 ```
 
+**Memuat arena saat dipilih (2026-12-03):** `tv.html` tidak lagi memuat `tv-*.js` di awal. Alamatnya ada di
+`<template id="arena-scripts">` (tidak dijalankan, tapi tetap diberi `?v=` oleh `stampHtml`); `tv.js` `loadArena(kind)` mengunduh
+skrip arena saat fase intro game itu, menampilkan "Menyiapkan arena…" lalu render ulang (gagal → coba lagi tiap 2 dtk).
+Phaser tetap diunduh di latar 3 dtk setelah lobi tampil (`__phaserLoading`, dibagi semua arena). Game arena baru: tambahkan
+`<script>` di template itu (nama `tv-<kind>.js`), plus `ARENAS`/`ENGINES`/`ARENA_TEXT` di `tv.js`. Diuji headless: TV awal
+hanya memuat emoji/alin/paint/tv.js + Phaser; tiap game mengunduh skripnya sendiri sekali (88–890 ms di LAN), tanpa error.
+
 **Protokol penting:**
 - Server ke TV dan HP: `{t:"state", phase, gameId, players, view}`, dan `{t:"event", ev}` untuk bunyi atau getar.
 - Tangkap Buah:

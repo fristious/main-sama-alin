@@ -274,7 +274,8 @@
     }
     if (kind) {
       show(kind);
-      renderArena(kind, phase, players, view);
+      if (ENGINES[kind]()) renderArena(kind, phase, players, view);
+      else awaitArena(kind);
     } else if (phase === "lobby") {
       show("lobby");
       const grid = $("lobby-players");
@@ -489,6 +490,44 @@
   };
   let lastArena = null;
   let arenaTimer = 0;
+
+  // Skrip arena dimuat saat game dipilih, bukan saat TV dibuka (alamat ber-?v= dari <template id="arena-scripts">).
+  const ARENA_SRC = Object.fromEntries(
+    [.../** @type {HTMLTemplateElement} */ ($("arena-scripts")).content.querySelectorAll("script")].map((s) => {
+      const src = s.getAttribute("src") ?? "";
+      return [/tv-(\w+)\.js/.exec(src)?.[1] ?? "", src];
+    }),
+  );
+  /** @type {Record<string, Promise<void> | undefined>} */
+  const arenaLoading = {};
+  /** @param {string} kind */
+  function loadArena(kind) {
+    if (ENGINES[kind]()) return Promise.resolve();
+    return (arenaLoading[kind] ??= new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = ARENA_SRC[kind];
+      s.onload = () => ok();
+      s.onerror = () => {
+        s.remove();
+        arenaLoading[kind] = undefined;
+        fail(new Error(`gagal memuat ${s.src}`));
+      };
+      document.head.append(s);
+    }));
+  }
+  /** Arena belum terunduh: tampilkan layar menunggu, render ulang setelah skripnya siap (coba lagi bila gagal). */
+  function awaitArena(kind) {
+    const $k = (id) => $(`${kind}-${id}`);
+    $k("overlay").classList.remove("hidden");
+    $k("count").textContent = "";
+    $k("wait").classList.remove("hidden");
+    $k("wait").textContent = "Menyiapkan arena…";
+    $k("time").textContent = "Menyiapkan arena…";
+    loadArena(kind).then(
+      () => state && ARENAS[state.gameId] === kind && render(),
+      () => setTimeout(() => state && ARENAS[state.gameId] === kind && render(), 2000),
+    );
+  }
   const arenaEngine = () => (lastArena ? ENGINES[lastArena]() : null);
 
   function renderArena(kind, phase, players, v) {
@@ -813,6 +852,21 @@
   // rekaman Alin dimuat di awal (±300 KB) supaya langsung terdengar
   Object.values(VOICE).forEach((f) => load(`alin/${f}`).catch(() => {}));
   alinPreload(["jump-3", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
-  // Unduh Phaser di latar setelah lobi tampil (untuk Tangkap Buah dan Balap Putri)
-  setTimeout(() => window.FruitGame && FruitGame.preload(), 3000);
+  // Unduh Phaser di latar setelah lobi tampil (dipakai semua game arena; disimpan browser 30 hari).
+  // Skrip tiap arena sendiri kecil dan baru diunduh saat game-nya dimulai (loadArena).
+  setTimeout(() => {
+    if (window.Phaser || window.__phaserLoading) return;
+    const loading = new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = "vendor/phaser-4.2.1.min.js";
+      s.onload = ok;
+      s.onerror = () => {
+        window.__phaserLoading = undefined; // arena akan mencoba lagi sendiri
+        fail(new Error("gagal memuat Phaser"));
+      };
+      document.head.append(s);
+    });
+    window.__phaserLoading = loading;
+    loading.catch(() => {});
+  }, 3000);
 })();
