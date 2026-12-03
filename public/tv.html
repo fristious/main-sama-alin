@@ -165,6 +165,41 @@
     </section>
 
     <!-- Patung Joget: panggung (latar disko saat musik, es saat "Diam!"), papan Joget/Diam, Alin, kartu pemain -->
+    <!-- Tulis Huruf: huruf contoh (kiri) dan papan tulis tiap pemain dengan coretan langsung -->
+    <section id="write" class="screen">
+      <div class="topbar">
+        <div id="wr-round" class="round"></div>
+        <div class="timer"><div id="wr-timer" class="pz-timer"></div></div>
+      </div>
+      <div class="wr-main">
+        <div class="wr-target">
+          <div id="wr-letter" class="wr-letter"></div>
+          <div id="wr-word" class="wr-word"></div>
+        </div>
+        <div id="wr-boards" class="wr-boards"></div>
+      </div>
+      <div class="play-alin wr-alin" aria-hidden="true">
+        <div id="wr-bubble" class="bubble">Ayo tulis!</div>
+        <img id="wr-alin" class="alin" src="alin/menunjuk.webp" alt="" data-pose="menunjuk" draggable="false">
+      </div>
+    </section>
+
+    <!-- Puzzle Bersama: papan dengan bayangan gambar, kepingan terpasang muncul di tempatnya -->
+    <section id="puzzle" class="screen">
+      <div class="topbar">
+        <div id="pz-round" class="round"></div>
+        <div class="timer"><div id="pz-timer" class="pz-timer"></div></div>
+      </div>
+      <div class="pz-stage">
+        <div id="pz-board" class="pz-board"></div>
+      </div>
+      <div class="play-alin" aria-hidden="true">
+        <div id="pz-bubble" class="bubble">Ayo susun!</div>
+        <img id="pz-alin" class="alin" src="alin/menunjuk.webp" alt="" data-pose="menunjuk" draggable="false">
+      </div>
+      <div id="pz-players" class="players-row"></div>
+    </section>
+
     <section id="statue" class="screen">
       <div id="st-stage" class="st-stage"><i class="st-light"></i><i class="st-light"></i><i class="st-light"></i></div>
       <div class="topbar st-top">
@@ -267,6 +302,8 @@
     <script src="tv-dance.js"></script>
   </template>
   <script src="paint.js"></script>
+  <script src="puzzle.js"></script>
+  <script src="letters.js"></script>
   <script src="tv.js"></script>
 </body>
 </html>

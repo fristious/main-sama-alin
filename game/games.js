@@ -1118,3 +1118,291 @@ class TebakAnomali extends TebakHewan {
 }
 
 GAMES[TebakAnomali.info.id] = TebakAnomali;
+
+// ---------------------------------------------------------------------------------------------
+// Puzzle Bersama (kerja sama): gambar di TV dipecah jadi kepingan, kepingan dibagi rata ke HP pemain. Pemain menyeret
+// (atau menekan lalu menekan kotak) kepingannya ke tempat yang benar di papan HP; lihat bayangan gambar di TV.
+// Benar = +1 bintang, salah = kepingan kembali (tanpa minus). Gambar lengkap = semua +1 bintang. Kepingan milik pemain yang
+// terputus dipindah ke pemain lain. Waktu habis: Alin melengkapi sisanya.
+
+const PUZZLE_SCENES = ["kebun", "laut", "angkasa", "pesta", "peternakan", "hutan"]; // gambar ada di public/puzzle.js
+const PUZZLE_SIZES = [[3, 2], [3, 3], [4, 3]]; // [kolom, baris] per ronde
+
+class PuzzleBersama {
+  static info = { id: "puzzle-bersama", title: "Puzzle Bersama", emoji: "🧩", desc: "Gambar dipecah, tiap pemain punya kepingan. Susun bersama di TV!" };
+  static INTRO_MS = 5000;
+  static BUILD_MS = 150000;
+  static DONE_MS = 6500;
+
+  constructor(room) {
+    this.room = room;
+    this.timers = [];
+    this.scenes = shuffle(PUZZLE_SCENES).slice(0, PUZZLE_SIZES.length);
+    this.i = -1;
+    /** @type {{owner: string, placed: boolean, by: string | null}[]} */
+    this.pieces = [];
+    this.endsAt = 0;
+    this.cols = 3;
+    this.rows = 2;
+    this.helped = false;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    this.deadline = undefined;
+  }
+
+  init() {
+    this.room.phase = "intro";
+    this.room.broadcast();
+    this.later(PuzzleBersama.INTRO_MS, () => this.next());
+    // kepingan milik pemain yang terputus pindah ke pemain lain (cek tiap 2 detik)
+    this.timers.push(setInterval(() => this.rehome(), 2000));
+  }
+
+  later(ms, fn) {
+    this.timers.push(setTimeout(fn, ms));
+  }
+
+  stop() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  get size() {
+    let k = this.i;
+    // tiap pemain minimal dapat satu kepingan
+    const n = this.room.onlinePlayers().length;
+    while (k < PUZZLE_SIZES.length - 1 && PUZZLE_SIZES[k][0] * PUZZLE_SIZES[k][1] < n) k++;
+    return PUZZLE_SIZES[k];
+  }
+
+  next() {
+    this.i++;
+    if (this.i >= this.scenes.length) return this.finish();
+    [this.cols, this.rows] = this.size;
+    const online = shuffle(this.room.onlinePlayers());
+    const order = shuffle(Array.from({ length: this.cols * this.rows }, (_, k) => k));
+    this.pieces = Array.from({ length: this.cols * this.rows }, () => ({ owner: "", placed: false, by: null }));
+    order.forEach((k, j) => (this.pieces[k].owner = online.length ? online[j % online.length].pid : ""));
+    this.endsAt = Date.now() + PuzzleBersama.BUILD_MS;
+    this.room.phase = "build";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "puzzle-start" });
+    this.deadline = setTimeout(() => this.timeUp(), PuzzleBersama.BUILD_MS);
+    this.timers.push(this.deadline);
+  }
+
+  rehome() {
+    if (this.room.phase !== "build") return;
+    const online = this.room.onlinePlayers();
+    if (!online.length) return;
+    const left = (pid) => this.pieces.filter((pc) => pc.owner === pid && !pc.placed).length;
+    let moved = false;
+    for (const pc of this.pieces) {
+      if (pc.placed || online.some((p) => p.pid === pc.owner)) continue;
+      pc.owner = online.reduce((a, b) => (left(b.pid) < left(a.pid) ? b : a)).pid;
+      moved = true;
+    }
+    if (moved) this.room.broadcast();
+  }
+
+  onPad(p, m) {
+    if (m.t !== "place" || this.room.phase !== "build") return;
+    const k = Number(m.piece);
+    const pc = this.pieces[k];
+    if (!pc || pc.placed || pc.owner !== p.pid) return;
+    if (Number(m.cell) !== k) {
+      this.room.padEvent(p, { t: "wrong", piece: k });
+      return;
+    }
+    pc.placed = true;
+    pc.by = p.pid;
+    p.stars++;
+    this.room.padEvent(p, { t: "correct", piece: k });
+    this.room.tvEvent({ t: "placed", pid: p.pid, piece: k });
+    if (this.pieces.every((x) => x.placed)) this.complete();
+    else this.room.broadcast();
+  }
+
+  timeUp() {
+    if (this.room.phase !== "build") return;
+    for (const pc of this.pieces) pc.placed = true; // Alin melengkapi (by tetap null)
+    this.complete(true);
+  }
+
+  complete(helped = false) {
+    clearTimeout(this.deadline);
+    for (const p of this.room.players.values()) p.stars++;
+    this.helped = helped;
+    this.room.phase = "done";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "puzzle-done", helped });
+    this.later(PuzzleBersama.DONE_MS, () => this.next());
+  }
+
+  finish() {
+    this.room.phase = "end";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "end" });
+  }
+
+  tvView() {
+    const base = { game: PuzzleBersama.info, round: this.i + 1, rounds: this.scenes.length };
+    if (this.room.phase !== "build" && this.room.phase !== "done") return base;
+    /** @type {Record<string, number>} */
+    const left = {};
+    for (const pc of this.pieces) if (!pc.placed) left[pc.owner] = (left[pc.owner] ?? 0) + 1;
+    return {
+      ...base, scene: this.scenes[this.i], cols: this.cols, rows: this.rows, placed: this.pieces.map((pc) => (pc.placed ? pc.by ?? "" : null)),
+      left, buildMs: PuzzleBersama.BUILD_MS, endsIn: Math.max(0, this.endsAt - Date.now()), helped: !!this.helped,
+    };
+  }
+
+  /** @returns {object | null} */
+  padView(p) {
+    if (this.room.phase !== "build" && this.room.phase !== "done") return null;
+    return {
+      round: this.i + 1, scene: this.scenes[this.i], cols: this.cols, rows: this.rows,
+      placed: this.pieces.map((pc) => pc.placed), mine: this.pieces.flatMap((pc, k) => (pc.owner === p.pid && !pc.placed ? [k] : [])),
+    };
+  }
+}
+
+GAMES[PuzzleBersama.info.id] = PuzzleBersama;
+
+// ---------------------------------------------------------------------------------------------
+// Tulis Huruf: TV menampilkan huruf/angka berjalur titik-titik (bentuknya di public/letters.js). Tiap pemain menebalkannya
+// dengan jari di HP; HP menilai seberapa tertutup jalurnya dan seberapa rapi (tinta di dalam jalur), lalu melapor "done".
+// Coretan dikirim langsung ke TV (seperti Lukis Bersama). Selesai = +1 bintang, rapi = +1 lagi. Tanpa minus.
+
+const WRITE_EASY = [["L", "Lebah", "🐝"], ["T", "Topi", "🧢"], ["I", "Ikan", "🐟"], ["H", "Harimau", "🐯"], ["E", "Es krim", "🍦"], ["A", "Apel", "🍎"], ["N", "Nanas", "🍍"], ["M", "Mobil", "🚗"], ["Z", "Zebra", "🦓"], ["K", "Kucing", "🐱"], ["W", "Wortel", "🥕"]];
+const WRITE_CURVY = [["B", "Bola", "⚽"], ["C", "Ceri", "🍒"], ["D", "Domba", "🐑"], ["J", "Jeruk", "🍊"], ["O", "Onta", "🐫"], ["P", "Pisang", "🍌"], ["S", "Sapi", "🐮"], ["U", "Ular", "🐍"]];
+const COUNT_ITEMS = ["🍎", "⭐", "🐟", "🎈", "🌻", "🐥"];
+
+class TulisHuruf {
+  static info = { id: "tulis-huruf", title: "Tulis Huruf", emoji: "✏️", desc: "Tebalkan huruf dan angka dengan jari, lihat tulisan semua di TV!" };
+  static INTRO_MS = 5000;
+  static WRITE_MS = 45000;
+  static SHOW_MS = 6000;
+  static MAX_POINTS = 3000; // titik tinta per pemain per ronde
+
+  constructor(room) {
+    this.room = room;
+    this.timers = [];
+    const easy = shuffle(WRITE_EASY);
+    const curvy = shuffle(WRITE_CURVY);
+    const num = (list) => ({ ch: pick(list), item: pick(COUNT_ITEMS) });
+    /** @type {{ch: string, word?: string, emoji?: string, item?: string}[]} */
+    this.rounds = [
+      ...easy.slice(0, 2).map(([ch, word, emoji]) => ({ ch, word, emoji })),
+      num(["1", "4", "7"]),
+      ...curvy.slice(0, 2).map(([ch, word, emoji]) => ({ ch, word, emoji })),
+      num(["2", "3", "5", "6", "8", "9"]),
+    ];
+    this.i = -1;
+    /** @type {Map<string, number[][]>} */
+    this.art = new Map();
+    this.points = new Map();
+    /** @type {Map<string, boolean>} pid -> rapi */
+    this.done = new Map();
+    this.endsAt = 0;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    this.deadline = undefined;
+  }
+
+  init() {
+    this.room.phase = "intro";
+    this.room.broadcast();
+    this.later(TulisHuruf.INTRO_MS, () => this.next());
+  }
+
+  later(ms, fn) {
+    const t = setTimeout(fn, ms);
+    this.timers.push(t);
+    return t;
+  }
+
+  stop() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  next() {
+    this.i++;
+    if (this.i >= this.rounds.length) return this.finish();
+    this.art = new Map();
+    this.points = new Map();
+    this.done = new Map();
+    this.room.phase = "write";
+    this.endsAt = Date.now() + TulisHuruf.WRITE_MS;
+    this.deadline = this.later(TulisHuruf.WRITE_MS, () => this.show());
+    this.room.broadcast();
+    this.room.tvEvent({ t: "letter" });
+  }
+
+  show() {
+    if (this.room.phase !== "write") return;
+    clearTimeout(this.deadline);
+    this.room.phase = "show";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "letters-shown", any: this.done.size > 0 });
+    this.later(TulisHuruf.SHOW_MS, () => this.next());
+  }
+
+  finish() {
+    this.room.phase = "end";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "end" });
+  }
+
+  onPad(p, m) {
+    if (this.room.phase !== "write") return;
+    if (m.t === "ink") {
+      if (this.done.has(p.pid)) return;
+      const pts = Array.isArray(m.p) ? m.p.slice(0, 240).map((v) => Math.max(0, Math.min(1, Math.round(Number(v) * 1000) / 1000 || 0))) : [];
+      if (pts.length < 2 || pts.length % 2) return;
+      const used = this.points.get(p.pid) ?? 0;
+      if (used >= TulisHuruf.MAX_POINTS) return;
+      this.points.set(p.pid, used + pts.length / 2);
+      const list = this.art.get(p.pid) ?? [];
+      const fresh = !!m.n || !list.length;
+      if (fresh) list.push(pts);
+      else list[list.length - 1].push(...pts);
+      this.art.set(p.pid, list);
+      this.room.sendTv({ t: "ink", pid: p.pid, n: fresh, p: pts });
+    } else if (m.t === "clear") {
+      if (this.done.has(p.pid)) return;
+      this.art.set(p.pid, []);
+      this.room.sendTv({ t: "clear", pid: p.pid });
+    } else if (m.t === "done") {
+      if (this.done.has(p.pid) || (this.points.get(p.pid) ?? 0) < 5) return;
+      const neat = Number(m.acc) >= 0.75;
+      this.done.set(p.pid, neat);
+      p.stars += neat ? 2 : 1;
+      this.room.padEvent(p, { t: "correct" });
+      this.room.tvEvent({ t: "traced", pid: p.pid, neat });
+      this.room.broadcast();
+      if (this.room.onlinePlayers().every((pl) => this.done.has(pl.pid))) {
+        clearTimeout(this.deadline);
+        this.later(1500, () => this.show());
+      }
+    }
+  }
+
+  get current() {
+    const r = this.rounds[this.i];
+    return { ch: r.ch, word: r.word ?? null, emoji: r.emoji ?? null, item: r.item ?? null, count: r.item ? Number(r.ch) : 0 };
+  }
+
+  tvView() {
+    const base = { game: TulisHuruf.info, round: this.i + 1, rounds: this.rounds.length };
+    if (this.room.phase !== "write" && this.room.phase !== "show") return base;
+    return { ...base, ...this.current, art: Object.fromEntries(this.art), done: Object.fromEntries(this.done), endsIn: Math.max(0, this.endsAt - Date.now()), writeMs: TulisHuruf.WRITE_MS };
+  }
+
+  /** @returns {object | null} */
+  padView(p) {
+    if (this.room.phase !== "write" && this.room.phase !== "show") return null;
+    return { ...this.current, round: this.i + 1, rounds: this.rounds.length, art: this.art.get(p.pid) ?? [], done: this.done.has(p.pid) ? { neat: this.done.get(p.pid) } : null };
+  }
+}
+
+GAMES[TulisHuruf.info.id] = TulisHuruf;

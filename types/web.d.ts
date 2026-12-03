@@ -38,6 +38,13 @@ declare global {
   var Paint: { COLORS: string[]; SIZES: number[]; seg(ctx: CanvasRenderingContext2D, c: number, w: number, p: number[], prev: [number, number] | null): [number, number]; redraw(ctx: CanvasRenderingContext2D, strokes: { c: number; w: number; p: number[] }[]): void };
   var GardenGame: Arena & { plant(pid: string, seed: string | null): boolean; debug(set?: { target?: number | null }): Record<string, unknown> };
   var ThrowGame: Arena & { throwBall(pid: string, aim: number, power: number): void };
+  var Puzzle: { SCENES: Record<string, { bg: string; items: [string, number, number, number][] }>; scene(id: string): string; piece(id: string, cols: number, rows: number, i: number): string };
+  var Letters: {
+    GLYPHS: Record<string, string[]>;
+    svg(ch: string, opt?: { dots?: boolean }): string;
+    samples(ch: string, step?: number): [number, number][][];
+    ink(ctx: CanvasRenderingContext2D, color: string, p: number[], prev: number[] | null): [number, number];
+  };
   var emo: (e: string, cls?: string) => string;
   var setEmo: (el: Element, e: string, text?: string) => void;
   var escHtml: (s: string) => string;

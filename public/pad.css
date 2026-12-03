@@ -1276,7 +1276,7 @@ body {
   #s-lobby .game-picks {
     grid-area: 2 / 2 / 5 / 3;
     align-self: start;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 8px;
   }
   .pick-alin {
@@ -1482,4 +1482,200 @@ body {
   font-size: 2.2em;
   margin: 0 0.15em;
   vertical-align: middle;
+}
+
+/* ---------- Puzzle Bersama ---------- */
+.pzp.active {
+  flex-direction: row;
+  align-items: center;
+  gap: 3vw;
+  padding: 2vh 3vw;
+}
+.pzp-board {
+  position: relative;
+  flex: none;
+  height: min(88vh, calc(52vw * 3 / 4));
+  aspect-ratio: 4 / 3;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
+  background: #fff;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 0 5px #fff, 0 8px 0 5px #b9dcef;
+}
+.pzp-cell {
+  position: relative;
+  overflow: hidden;
+  background: #eef6fb;
+  outline: 2px dashed #a9c6da;
+  outline-offset: -3px;
+}
+.pzp-cell.on {
+  outline: 1px solid rgba(255, 255, 255, 0.7);
+  outline-offset: -1px;
+  animation: pop-in 0.35s ease-out;
+}
+.pzp-board.choosing .pzp-cell:not(.on) {
+  background: #fff7d6;
+}
+.pzp-cell.over {
+  background: #ffe28a !important;
+  outline: 3px solid var(--grape);
+}
+.pzp-cell.hint {
+  animation: pzp-hint 0.9s ease-in-out infinite;
+}
+@keyframes pzp-hint {
+  50% { background: #ffd43b; }
+}
+.pzp-board.done {
+  box-shadow: 0 0 0 5px #ffc400, 0 0 24px 8px rgba(255, 196, 0, 0.6);
+}
+.pzp-board.done .pzp-cell.on {
+  outline-color: transparent;
+}
+.pzp-side {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5vh;
+}
+.pzp-text {
+  margin: 0;
+  font-weight: 800;
+  font-size: min(1.1rem, 5vh);
+  line-height: 1.25;
+}
+.pzp-tray {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--tc, 2), minmax(0, 1fr));
+  align-content: center;
+  gap: min(2.4vw, 3vh);
+}
+.pzp-piece {
+  position: relative;
+  overflow: hidden;
+  max-height: 100%;
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px #fff, 0 5px 0 3px #b9dcef;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 0.2s, transform 0.15s;
+}
+.pzp-piece.sel {
+  box-shadow: 0 0 0 4px var(--grape), 0 5px 0 4px #7d5bbd;
+  transform: scale(1.06);
+}
+.pzp-piece.lifted,
+.pzp-piece.sent {
+  opacity: 0.25;
+}
+.pzp-piece.shake {
+  animation: pzp-shake 0.45s ease-in-out;
+}
+@keyframes pzp-shake {
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+.pzp-float {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-3deg);
+  box-shadow: 0 0 0 3px #fff, 0 14px 26px rgba(43, 33, 64, 0.35);
+}
+
+/* ---------- Tulis Huruf ---------- */
+.wrp.active {
+  flex-direction: row;
+  align-items: center;
+  gap: 4vw;
+  padding: 2vh 4vw;
+}
+.wrp-pad {
+  position: relative;
+  flex: none;
+  height: min(90vh, 56vw);
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 8px 0 #b9dcef;
+  touch-action: none;
+}
+.wrp-guide,
+#wrp-canvas {
+  position: absolute;
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+}
+#wrp-canvas {
+  touch-action: none;
+}
+.wrp-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.5vh;
+  text-align: center;
+}
+.wrp-word {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vh;
+}
+.wrp-pic {
+  font-size: min(6rem, 24vh);
+  line-height: 1;
+}
+.wrp-w {
+  font-size: min(2.4rem, 11vh);
+  font-weight: 800;
+  color: var(--muted);
+}
+.wrp-w b {
+  color: #ff7a59;
+}
+.wrp-big {
+  font-size: min(5rem, 22vh);
+  font-weight: 800;
+  line-height: 1;
+  color: #ff7a59;
+}
+.wrp-count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 14em;
+  font-size: min(2rem, 9vh);
+}
+.wrp-meter {
+  width: 80%;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(43, 33, 64, 0.1);
+  overflow: hidden;
+}
+.wrp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--leaf), var(--sun));
+  border-radius: 999px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s;
+}
+.wrp-text {
+  margin: 0;
+  font-weight: 700;
+  font-size: min(1rem, 4.6vh);
+  color: var(--muted);
 }

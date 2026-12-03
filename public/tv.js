@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   // Jalur dasar (mis. "/alin/" di fristious.my.id, "/" di jaringan rumah): semua alamat relatif terhadapnya.
   const BASE = location.pathname.replace(/[^/]*$/, "");
-  const screens = ["lobby", "intro", "play", "fruit", "race", "throw", "blow", "garden", "memory", "dance", "paint", "statue", "end"];
+  const screens = ["lobby", "intro", "play", "fruit", "race", "throw", "blow", "garden", "memory", "dance", "paint", "statue", "puzzle", "write", "end"];
   let ws = null;
   let state = null;
   let lastPhase = null;
@@ -174,8 +174,8 @@
     else if (m.t === "throw" && window.ThrowGame) {
       ThrowGame.throwBall(m.pid, m.aim, m.power);
       sfx.whoosh();
-    } else if (m.t === "ink") paintInk(m);
-    else if (m.t === "clear") paintClear(m.pid);
+    } else if (m.t === "ink") (state?.gameId === "tulis-huruf" ? writeInk(m) : paintInk(m));
+    else if (m.t === "clear") (state?.gameId === "tulis-huruf" ? writeClear(m.pid) : paintClear(m.pid));
     else if (m.t === "tap" && window.DanceGame) {
       DanceGame.tap(m.pid, m.lane);
     } else if (m.t === "plant" && window.GardenGame) {
@@ -199,6 +199,17 @@
       onEvent.alinT = setTimeout(() => setAlin(a, "melambai"), 1400);
     }
     else if (e.t === "caught-moving") statueCaught(e.pid);
+    else if (e.t === "placed") puzzlePlaced(e.pid, e.piece);
+    else if (e.t === "letter") sfx.go();
+    else if (e.t === "traced") {
+      playSample("sfx/benar", { gain: 0.8 });
+      confetti(30);
+    } else if (e.t === "letters-shown" && e.any) sfx.reveal();
+    else if (e.t === "puzzle-start") sfx.go();
+    else if (e.t === "puzzle-done") {
+      playSample("sfx/benar", { gain: 0.9 });
+      confetti(120);
+    }
     else if (e.t === "statue-result") statueResult(e);
     else if (e.t === "answered") sfx.answered();
     else if (e.t === "flip") {
@@ -277,7 +288,13 @@
       ENGINES[lastArena]()?.stop();
       stopMusic();
     }
-    if (state.gameId === "patung-joget" && STATUE_PHASES.includes(phase)) {
+    if (state.gameId === "tulis-huruf" && (phase === "write" || phase === "show")) {
+      show("write");
+      renderWrite(phase, players, view);
+    } else if (state.gameId === "puzzle-bersama" && (phase === "build" || phase === "done")) {
+      show("puzzle");
+      renderPuzzle(phase, players, view);
+    } else if (state.gameId === "patung-joget" && STATUE_PHASES.includes(phase)) {
       show("statue");
       renderStatue(phase, players, view);
     } else if (kind) {
@@ -326,6 +343,8 @@
   const INTROS = {
     "tebak-hewan": ["Tebak Hewan!", "Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP", "kaca-pembesar"],
     "tebak-anomali": ["Tebak Anomali!", "Semua gambar sama, tapi ada satu yang beda sendiri. Temukan, lalu tekan kotak yang warnanya sama di HP!", "kaca-pembesar"],
+    "tulis-huruf": ["Tulis Huruf!", "Tebalkan huruf dan angka dengan jari di HP, mulai dari titik nomor 1. Tulisan semua muncul di TV!", "menunjuk"],
+    "puzzle-bersama": ["Puzzle Bersama!", "Gambarnya dipecah! Tiap orang punya kepingan di HP. Seret ke tempat yang benar, lihat bayangannya di TV", "menunjuk"],
     "kuis-pintar": ["Kuis Pintar!", "Hitung bendanya atau tebak huruf depannya, lalu tekan jawabannya di HP", "menunjuk"],
     "lukis-bersama": ["Lukis Bersama!", "Lihat gambar di TV, lalu gambar dengan jari di HP. Gambarmu muncul di sini!", "menunjuk"],
     "ingat-kartu": ["Ingat Kartu!", "Bergiliran buka dua kartu di HP. Ingat-ingat hewannya, cari pasangannya!", "kaca-pembesar"],
@@ -884,6 +903,168 @@
       // setelah Alin selesai berkata "Pintar!"/"Ups!"
       const text = v.kind === "hitung" ? `${v.a} tambah ${v.b} sama dengan ${v.answer}` : `${v.answer}. ${v.word}`;
       setTimeout(() => say(text), 2200);
+    }
+  }
+
+  // Tulis Huruf: huruf contoh besar + papan tiap pemain (panduan pudar + kanvas tinta warna pemain)
+  const wr = { key: "", boards: /** @type {Map<string, {el: HTMLElement, ctx: CanvasRenderingContext2D, color: string}>} */ (new Map()), last: /** @type {Map<string, number[] | null>} */ (new Map()), said: "" };
+  function writeBoard(p, ch) {
+    let b = wr.boards.get(p.pid);
+    if (!b) {
+      const el = document.createElement("div");
+      el.className = "wr-board";
+      el.style.setProperty("--pc", p.color);
+      el.innerHTML = `<div class="wr-pad">${Letters.svg(ch, { dots: false })}<canvas width="320" height="320"></canvas></div><div class="wr-name"><span class="pav"></span><b></b><span class="wr-mark"></span></div>`;
+      el.querySelector(".wr-name b").textContent = p.name;
+      el.querySelector(".pav").innerHTML = emo(p.avatar);
+      b = { el, ctx: el.querySelector("canvas").getContext("2d"), color: p.color };
+      wr.boards.set(p.pid, b);
+    }
+    return b;
+  }
+  function writeRedraw(b, strokes) {
+    b.ctx.clearRect(0, 0, b.ctx.canvas.width, b.ctx.canvas.height);
+    for (const s of strokes || []) if (s.length >= 2) Letters.ink(b.ctx, b.color, s, null);
+  }
+  function writeInk(m) {
+    const b = wr.boards.get(m.pid);
+    if (!b) return;
+    const prev = m.n ? null : wr.last.get(m.pid) ?? null;
+    wr.last.set(m.pid, Letters.ink(b.ctx, b.color, m.p, prev));
+  }
+  function writeClear(pid) {
+    const b = wr.boards.get(pid);
+    if (b) b.ctx.clearRect(0, 0, b.ctx.canvas.width, b.ctx.canvas.height);
+    wr.last.delete(pid);
+  }
+  function renderWrite(phase, players, v) {
+    $("wr-round").textContent = `${v.count ? "Angka" : "Huruf"} ${v.round} / ${v.rounds}`;
+    const key = `${v.round}:${v.ch}`;
+    const fresh = wr.key !== key;
+    if (fresh) {
+      wr.key = key;
+      wr.boards.clear();
+      wr.last.clear();
+      $("wr-letter").innerHTML = Letters.svg(v.ch);
+      $("wr-word").innerHTML = v.count
+        ? `<div class="wr-count" style="--n:${Math.min(v.count, 5)}">${Array.from({ length: v.count }, (_, i) => `<span style="--i:${i}">${emo(v.item)}</span>`).join("")}</div>`
+        : `<span class="wr-pic">${emo(v.emoji)}</span><span class="wr-text"><b>${escHtml(v.word[0])}</b>${escHtml(v.word.slice(1))}</span>`;
+      const bar = $("wr-timer");
+      bar.style.transition = "none";
+      bar.style.transform = `scaleX(${v.endsIn / v.writeMs})`;
+      bar.offsetWidth;
+      bar.style.transition = `transform ${v.endsIn}ms linear`;
+      bar.style.transform = "scaleX(0)";
+    }
+    const grid = $("wr-boards");
+    const boards = players.map((p) => {
+      const isNew = !wr.boards.has(p.pid);
+      const b = writeBoard(p, v.ch);
+      if (isNew) writeRedraw(b, v.art?.[p.pid]);
+      b.el.classList.toggle("off", !p.online);
+      const d = v.done?.[p.pid];
+      b.el.classList.toggle("done", d !== undefined);
+      /** @type {HTMLElement} */ (b.el.querySelector(".wr-mark")).innerHTML = d === undefined ? "" : d ? `${emo("⭐")}${emo("⭐")}` : emo("⭐");
+      return b.el;
+    });
+    grid.classList.toggle("solo", players.length <= 1);
+    grid.style.setProperty("--cols", String(players.length <= 1 ? 1 : players.length <= 4 ? 2 : players.length <= 6 ? 3 : 4));
+    if ([...grid.children].some((c, i) => c !== boards[i]) || grid.children.length !== boards.length) grid.replaceChildren(...boards);
+    if (phase === "show") {
+      const bar = $("wr-timer");
+      bar.style.transition = "none";
+      bar.style.transform = getComputedStyle(bar).transform;
+    }
+    const sayKey = `${key}:${phase}`;
+    if (wr.said !== sayKey) {
+      wr.said = sayKey;
+      if (phase === "write") {
+        setAlin($("wr-alin"), "menunjuk");
+        bubble($("wr-bubble"), v.count ? `Ayo tulis angka ${v.ch}!` : `Ayo tulis huruf ${v.ch}!`, { voice: false });
+        say(v.count ? `Angka ${v.ch}` : `Huruf ${v.ch}. ${v.ch} untuk ${v.word}`);
+      } else {
+        const any = Object.keys(v.done || {}).length > 0;
+        setAlin($("wr-alin"), any ? "sorak" : "bingung");
+        bubble($("wr-bubble"), any ? "Tulisannya bagus!" : "Ayo coba lagi ya", { voice: false });
+      }
+    }
+  }
+
+  // Puzzle Bersama: papan berbayang (gambar pudar), kepingan yang terpasang digambar penuh di kotaknya.
+  const pz = { key: "", cells: /** @type {HTMLElement[]} */ ([]), said: "", cheer: /** @type {Record<string, number>} */ ({}) };
+  function renderPuzzle(phase, players, v) {
+    $("pz-round").textContent = `Puzzle ${v.round} / ${v.rounds}`;
+    const board = $("pz-board");
+    const key = `${v.round}:${v.scene}:${v.cols}x${v.rows}`;
+    if (pz.key !== key) {
+      pz.key = key;
+      board.style.setProperty("--cols", v.cols);
+      board.style.setProperty("--rows", v.rows);
+      board.innerHTML = `<div class="pz-ghost">${Puzzle.scene(v.scene)}</div><div class="pz-grid"></div>`;
+      pz.cells = v.placed.map((_, i) => {
+        const c = document.createElement("div");
+        c.className = "pz-cell";
+        c.dataset.i = String(i);
+        return c;
+      });
+      board.querySelector(".pz-grid").replaceChildren(...pz.cells);
+      // waktu
+      const bar = $("pz-timer");
+      bar.style.transition = "none";
+      bar.style.transform = `scaleX(${v.endsIn / v.buildMs})`;
+      bar.offsetWidth;
+      bar.style.transition = `transform ${v.endsIn}ms linear`;
+      bar.style.transform = "scaleX(0)";
+    }
+    v.placed.forEach((by, i) => {
+      const c = pz.cells[i];
+      if (by === null || c.classList.contains("on")) return;
+      c.classList.add("on");
+      c.innerHTML = Puzzle.piece(v.scene, v.cols, v.rows, i);
+    });
+    board.classList.toggle("done", phase === "done");
+    if (phase === "done") {
+      const bar = $("pz-timer");
+      bar.style.transition = "none";
+      bar.style.transform = getComputedStyle(bar).transform;
+    }
+    const sayKey = `${key}:${phase}`;
+    if (pz.said !== sayKey) {
+      pz.said = sayKey;
+      if (phase === "build") {
+        setAlin($("pz-alin"), "menunjuk");
+        bubble($("pz-bubble"), "Ayo susun bersama!", { voice: false });
+      } else {
+        setAlin($("pz-alin"), "sorak");
+        bubble($("pz-bubble"), v.helped ? "Alin bantu ya!" : "Hebat semua!", { voice: !v.helped });
+      }
+    }
+    $("pz-players").replaceChildren(
+      ...players.map((p) => {
+        const n = v.left?.[p.pid] ?? 0;
+        const badge = phase === "build" ? `<span class="badge pz-left">${n ? `${emo("🧩")}${n}` : emo("✅")}</span>` : "";
+        const d = pcard(p, `${badge}<div class="stars">${emo("⭐")} ${p.stars}</div>`);
+        d.dataset.pid = p.pid;
+        // kartu dibuat ulang tiap siaran: lanjutkan lompatan "berhasil" yang baru dimulai
+        if (Date.now() - (pz.cheer[p.pid] ?? 0) < 500) d.classList.add("cheer");
+        return d;
+      }),
+    );
+  }
+  function puzzlePlaced(pid, i) {
+    sfx.answered();
+    const c = pz.cells[i];
+    if (c) {
+      c.classList.remove("pop");
+      c.offsetWidth;
+      c.classList.add("pop");
+    }
+    pz.cheer[pid] = Date.now();
+    const card = $("pz-players").querySelector(`[data-pid="${pid}"]`);
+    if (card) {
+      card.classList.remove("cheer");
+      card.offsetWidth;
+      card.classList.add("cheer");
     }
   }
 

@@ -48,6 +48,8 @@
       <button class="game-pick" data-game="lukis-bersama"><span class="emoji">🎨</span><b>Lukis Bersama</b></button>
       <button class="game-pick" data-game="patung-joget"><span class="emoji">🕺</span><b>Patung Joget</b></button>
       <button class="game-pick" data-game="tebak-anomali"><span class="emoji">🔍</span><b>Tebak Anomali</b></button>
+      <button class="game-pick" data-game="puzzle-bersama"><span class="emoji">🧩</span><b>Puzzle Bersama</b></button>
+      <button class="game-pick" data-game="tulis-huruf"><span class="emoji">✏️</span><b>Tulis Huruf</b></button>
     </div>
   </section>
 
@@ -206,6 +208,30 @@
     <p id="sr-waiting" class="lead hidden">Menunggu yang lain…</p>
   </section>
 
+  <!-- Tulis Huruf: papan tulis (kiri), contoh kata/benda + kemajuan + Hapus (kanan) -->
+  <section id="s-write" class="screen wrp">
+    <div id="wrp-pad" class="wrp-pad">
+      <div id="wrp-guide" class="wrp-guide"></div>
+      <canvas id="wrp-canvas" width="600" height="600"></canvas>
+      <div id="wrp-cover" class="pp-cover hidden"></div>
+    </div>
+    <div class="wrp-side">
+      <div id="wrp-word" class="wrp-word"></div>
+      <div class="wrp-meter"><div id="wrp-fill" class="wrp-fill"></div></div>
+      <p id="wrp-text" class="wrp-text"></p>
+      <button id="wrp-clear" class="btn ghost small">Hapus</button>
+    </div>
+  </section>
+
+  <!-- Puzzle Bersama: papan (kiri) dan kepinganku (kanan); seret atau tekan kepingan lalu tekan kotaknya -->
+  <section id="s-puzzle" class="screen pzp">
+    <div id="pzp-board" class="pzp-board"></div>
+    <div class="pzp-side">
+      <p id="pzp-text" class="pzp-text"></p>
+      <div id="pzp-tray" class="pzp-tray"></div>
+    </div>
+  </section>
+
   <section id="s-statue-play" class="screen statue-play">
     <div id="sp-pad" class="statue-pad">
       <div id="sp-avatar" class="statue-avatar emoji"></div>
@@ -286,6 +312,8 @@
   <script src="emoji.js"></script>
   <script src="alin.js"></script>
   <script src="paint.js"></script>
+  <script src="puzzle.js"></script>
+  <script src="letters.js"></script>
   <script src="pad.js"></script>
 </body>
 </html>

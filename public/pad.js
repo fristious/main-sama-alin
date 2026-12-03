@@ -110,7 +110,11 @@
   function onEvent(e) {
     if (e.t === "caught") buzz(e.pts > 1 ? [30, 30, 30, 30, 60] : 25);
     else if (e.t === "correct") (buzz([30, 40, 30]), sfx("benar"));
-    else if (e.t === "wrong") (buzz(120), sfx("salah", 0.7));
+    else if (e.t === "wrong") {
+      buzz(120);
+      sfx("salah", 0.7);
+      if (typeof e.piece === "number") puzzleWrong(e.piece);
+    }
     else if (e.t === "magic") buzz([20, 30, 20, 30, 60]);
     else if (e.t === "finished") (buzz([60, 60, 120]), sfx("benar"));
     else if (e.t === "your-turn") (buzz([40, 60, 40]), toast("Giliranmu! 🃏", 1500));
@@ -1012,6 +1016,280 @@
     show("s-throw-play");
   }
 
+  // ---------- Tulis Huruf ----------
+  // Tinta 0..1 di kanvas = 0..100 di panduan SVG (keduanya mengisi papan yang sama). Titik contoh di sepanjang tiap
+  // goresan dianggap tertutup bila tinta lewat dalam jarak COVER_R; tulisan selesai bila tiap goresan >= DONE_AT tertutup.
+  // Rapi = bagian tinta yang berada di dalam jalur (jarak <= NEAT_R).
+  const WR = { COVER_R: 10, NEAT_R: 13, DONE_AT: 0.8 };
+  const wrCanvas = /** @type {HTMLCanvasElement} */ ($("wrp-canvas"));
+  const wrCtx = /** @type {CanvasRenderingContext2D} */ (wrCanvas.getContext("2d"));
+  const wrp = {
+    key: "", ch: "", color: "#9a6bff", enabled: false, drawing: false, fresh: false, sent: false, clearAt: 0, timer: 0,
+    prev: /** @type {[number, number]} */ ([0, 0]), pending: /** @type {number[]} */ ([]),
+    samples: /** @type {[number, number][][]} */ ([]), covered: /** @type {boolean[][]} */ ([]), inside: 0, total: 0,
+  };
+  function wrReset(ch, art) {
+    wrp.ch = ch;
+    wrp.samples = Letters.samples(ch);
+    wrp.covered = wrp.samples.map((s) => s.map(() => false));
+    wrp.inside = 0;
+    wrp.total = 0;
+    wrp.pending = [];
+    wrp.sent = false;
+    wrCtx.clearRect(0, 0, wrCanvas.width, wrCanvas.height);
+    for (const st of art || []) {
+      if (st.length >= 2) Letters.ink(wrCtx, wrp.color, st, null);
+      for (let i = 0; i < st.length; i += 2) wrScore(st[i], st[i + 1]);
+    }
+  }
+  /** Nilai satu titik tinta (0..1). */
+  function wrScore(x, y) {
+    const X = x * 100;
+    const Y = y * 100;
+    let best = Infinity;
+    wrp.samples.forEach((pts, s) =>
+      pts.forEach(([px, py], k) => {
+        const d = Math.hypot(px - X, py - Y);
+        if (d < best) best = d;
+        if (d <= WR.COVER_R) wrp.covered[s][k] = true;
+      }),
+    );
+    wrp.total++;
+    if (best <= WR.NEAT_R) wrp.inside++;
+  }
+  function wrProgress() {
+    const per = wrp.covered.map((c) => c.filter(Boolean).length / Math.max(1, c.length));
+    const all = wrp.covered.flat();
+    return { per, all: all.filter(Boolean).length / Math.max(1, all.length) };
+  }
+  function wrUpdate() {
+    const { per, all } = wrProgress();
+    $("wrp-fill").style.transform = `scaleX(${Math.min(1, all / WR.DONE_AT)})`;
+    const now = per.findIndex((c) => c < WR.DONE_AT);
+    document.querySelectorAll("#wrp-guide .lt-start").forEach((g, i) => {
+      g.classList.toggle("ok", per[i] >= WR.DONE_AT);
+      g.classList.toggle("now", i === now);
+    });
+    if (now === -1 && !wrp.sent && wrp.enabled) {
+      wrp.sent = true;
+      wrEnd();
+      const acc = wrp.total ? wrp.inside / wrp.total : 0;
+      send({ t: "done", acc: Math.round(acc * 100) / 100 });
+    }
+  }
+  function wrFlush() {
+    if (!wrp.pending.length) return;
+    send({ t: "ink", n: wrp.fresh, p: wrp.pending });
+    wrp.fresh = false;
+    wrp.pending = [];
+  }
+  function wrPoint(e) {
+    const r = wrCanvas.getBoundingClientRect();
+    return [Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 1000) / 1000, Math.round(clamp((e.clientY - r.top) / r.height, 0, 1) * 1000) / 1000];
+  }
+  wrCanvas.addEventListener("pointerdown", (e) => {
+    if (!wrp.enabled) return;
+    wrCanvas.setPointerCapture(e.pointerId);
+    wrFlush();
+    wrp.drawing = true;
+    wrp.fresh = true;
+    const pt = wrPoint(e);
+    wrp.prev = Letters.ink(wrCtx, wrp.color, pt, null);
+    wrp.pending.push(...pt);
+    wrScore(pt[0], pt[1]);
+    if (!wrp.timer) wrp.timer = setInterval(wrFlush, 50);
+  });
+  wrCanvas.addEventListener("pointermove", (e) => {
+    if (!wrp.drawing) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs.length ? evs : [e]) {
+      const pt = wrPoint(ev);
+      if (Math.abs(pt[0] - wrp.prev[0]) + Math.abs(pt[1] - wrp.prev[1]) < 0.006) continue;
+      // isi titik di antara supaya gerakan cepat tetap menutup jalur
+      const steps = Math.ceil(Math.hypot(pt[0] - wrp.prev[0], pt[1] - wrp.prev[1]) / 0.03);
+      for (let k = 1; k < steps; k++) wrScore(wrp.prev[0] + ((pt[0] - wrp.prev[0]) * k) / steps, wrp.prev[1] + ((pt[1] - wrp.prev[1]) * k) / steps);
+      wrScore(pt[0], pt[1]);
+      wrp.prev = Letters.ink(wrCtx, wrp.color, pt, wrp.prev);
+      wrp.pending.push(...pt);
+      if (wrp.pending.length >= 200) wrFlush();
+    }
+    wrUpdate();
+  });
+  function wrEnd() {
+    if (!wrp.drawing) return;
+    wrp.drawing = false;
+    wrFlush();
+    clearInterval(wrp.timer);
+    wrp.timer = 0;
+  }
+  wrCanvas.addEventListener("pointerup", () => (wrEnd(), wrUpdate()));
+  wrCanvas.addEventListener("pointercancel", () => (wrEnd(), wrUpdate()));
+  $("wrp-clear").onclick = () => {
+    if (!wrp.enabled) return;
+    wrEnd();
+    buzz([20, 30, 20]);
+    send({ t: "clear" });
+    wrReset(wrp.ch, []);
+    wrUpdate();
+  };
+  function renderWrite(phase, v, mine) {
+    wrp.color = mine?.color || wrp.color;
+    const key = `${v.round}:${v.ch}`;
+    if (wrp.key !== key) {
+      wrp.key = key;
+      $("wrp-guide").innerHTML = Letters.svg(v.ch);
+      $("wrp-word").innerHTML = v.count
+        ? `<span class="wrp-big">${escHtml(v.ch)}</span><span class="wrp-count">${Array.from({ length: v.count }, () => emo(v.item)).join("")}</span>`
+        : `<span class="wrp-pic">${emo(v.emoji)}</span><span class="wrp-w"><b>${escHtml(v.word[0])}</b>${escHtml(v.word.slice(1))}</span>`;
+      wrReset(v.ch, v.art);
+    }
+    wrp.enabled = phase === "write" && !v.done;
+    if (v.done) wrp.sent = true;
+    const cover = $("wrp-cover");
+    cover.classList.toggle("hidden", wrp.enabled);
+    if (v.done) cover.innerHTML = `${emo("⭐")}<span>${v.done.neat ? "Hebat, rapi sekali!" : "Hebat! Sudah selesai"}</span>`;
+    else if (phase === "show") cover.innerHTML = `${emo("📺")}<span>Lihat tulisan semua di TV!</span>`;
+    $("wrp-text").textContent = v.done ? "Lihat TV ya!" : "Mulai dari titik oranye, ikuti garis putus-putus";
+    if (!wrp.enabled) wrEnd();
+    wrUpdate();
+    keepAwake();
+    show("s-write");
+  }
+
+  // ---------- Puzzle Bersama ----------
+  // Kepingan diseret ke kotak papan (atau ditekan, lalu kotaknya ditekan). Salah 2x pada kepingan yang sama: kotak
+  // tujuannya berkedip sebagai bantuan.
+  const pzp = {
+    key: "", trayKey: "", sel: -1, wrong: /** @type {Record<number, number>} */ ({}),
+    cells: /** @type {HTMLElement[]} */ ([]),
+    drag: /** @type {{i: number, el: HTMLElement, x: number, y: number, clone: HTMLElement | null} | null} */ (null),
+  };
+  function renderPuzzle(phase, v) {
+    show("s-puzzle");
+    const board = $("pzp-board");
+    const key = `${v.round}:${v.scene}:${v.cols}x${v.rows}`;
+    if (pzp.key !== key) {
+      pzp.key = key;
+      pzp.trayKey = "";
+      pzp.sel = -1;
+      pzp.wrong = {};
+      board.style.setProperty("--cols", v.cols);
+      board.style.setProperty("--rows", v.rows);
+      pzp.cells = v.placed.map((_, i) => {
+        const c = document.createElement("div");
+        c.className = "pzp-cell";
+        c.dataset.i = String(i);
+        c.onclick = () => pzp.sel >= 0 && !c.classList.contains("on") && placePiece(pzp.sel, i);
+        return c;
+      });
+      board.replaceChildren(...pzp.cells);
+    }
+    v.placed.forEach((on, i) => {
+      const c = pzp.cells[i];
+      if (on && !c.classList.contains("on")) {
+        c.classList.add("on");
+        c.innerHTML = Puzzle.piece(v.scene, v.cols, v.rows, i);
+      }
+      c.classList.toggle("hint", !on && phase === "build" && (pzp.wrong[i] ?? 0) >= 2 && v.mine.includes(i));
+    });
+    board.classList.toggle("done", phase === "done");
+    const text = $("pzp-text");
+    if (phase === "done") text.innerHTML = `${emo("🎉")} Gambarnya jadi! Lihat TV`;
+    else if (!v.mine.length) text.innerHTML = `${emo("✅")} Kepinganmu sudah terpasang semua! Bantu lihat TV ya`;
+    else text.innerHTML = `${emo("🧩")} Seret kepinganmu ke tempatnya. Lihat bayangannya di TV!`;
+    // baki tidak diganti selama ada kepingan yang sedang diseret
+    if (pzp.drag) return;
+    const tray = $("pzp-tray");
+    const mine = phase === "build" ? v.mine : [];
+    const tk = `${key}:${mine.join()}`;
+    if (tk !== pzp.trayKey) {
+      pzp.trayKey = tk;
+      if (!mine.includes(pzp.sel)) pzp.sel = -1;
+      tray.style.setProperty("--tc", String(mine.length <= 1 ? 1 : mine.length <= 4 ? 2 : mine.length <= 9 ? 3 : 4));
+      tray.replaceChildren(
+        ...mine.map((i) => {
+          const d = document.createElement("div");
+          d.className = "pzp-piece";
+          d.dataset.i = String(i);
+          d.style.aspectRatio = `${4 * v.rows} / ${3 * v.cols}`;
+          d.innerHTML = Puzzle.piece(v.scene, v.cols, v.rows, i);
+          return d;
+        }),
+      );
+    }
+    tray.querySelectorAll(".pzp-piece").forEach((d) => d.classList.toggle("sel", Number(/** @type {HTMLElement} */ (d).dataset.i) === pzp.sel));
+    board.classList.toggle("choosing", pzp.sel >= 0);
+  }
+  function placePiece(i, cell) {
+    send({ t: "place", piece: i, cell });
+    pzp.sel = -1;
+    $("pzp-board").classList.remove("choosing");
+    const el = $("pzp-tray").querySelector(`[data-i="${i}"]`);
+    if (el) el.classList.add("sent");
+  }
+  function puzzleWrong(i) {
+    pzp.wrong[i] = (pzp.wrong[i] ?? 0) + 1;
+    const el = $("pzp-tray").querySelector(`[data-i="${i}"]`);
+    if (el) {
+      el.classList.remove("sent", "shake");
+      el.offsetWidth;
+      el.classList.add("shake");
+    }
+    if (state) render();
+  }
+  {
+    const tray = $("pzp-tray");
+    tray.addEventListener("pointerdown", (e) => {
+      const el = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest(".pzp-piece"));
+      if (!el || el.classList.contains("sent") || pzp.drag) return;
+      e.preventDefault();
+      pzp.drag = { i: Number(el.dataset.i), el, x: e.clientX, y: e.clientY, clone: null };
+    });
+    window.addEventListener("pointermove", (e) => {
+      const d = pzp.drag;
+      if (!d) return;
+      if (!d.clone && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) {
+        const r = d.el.getBoundingClientRect();
+        const c = /** @type {HTMLElement} */ (d.el.cloneNode(true));
+        c.classList.add("pzp-float");
+        c.style.width = `${r.width * 1.15}px`;
+        c.style.height = `${r.height * 1.15}px`;
+        document.body.append(c);
+        d.clone = c;
+        d.el.classList.add("lifted");
+        $("pzp-board").classList.add("choosing");
+        buzz(15);
+      }
+      if (d.clone) {
+        d.clone.style.left = `${e.clientX}px`;
+        d.clone.style.top = `${e.clientY}px`;
+        pzp.cells.forEach((c) => c.classList.remove("over"));
+        const over = /** @type {HTMLElement | null} */ (document.elementFromPoint(e.clientX, e.clientY)?.closest(".pzp-cell") ?? null);
+        if (over && !over.classList.contains("on")) over.classList.add("over");
+      }
+    });
+    const end = (e) => {
+      const d = pzp.drag;
+      if (!d) return;
+      pzp.drag = null;
+      pzp.cells.forEach((c) => c.classList.remove("over"));
+      if (d.clone) {
+        d.clone.remove();
+        d.el.classList.remove("lifted");
+        const cell = /** @type {HTMLElement | null} */ (document.elementFromPoint(e.clientX, e.clientY)?.closest(".pzp-cell") ?? null);
+        if (cell && !cell.classList.contains("on") && e.type === "pointerup") placePiece(d.i, Number(cell.dataset.i));
+        else $("pzp-board").classList.remove("choosing");
+      } else if (e.type === "pointerup") {
+        // ketuk: pilih kepingan, lalu ketuk kotaknya
+        pzp.sel = pzp.sel === d.i ? -1 : d.i;
+        buzz(15);
+      }
+      if (state) render();
+    };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  }
+
   // ---------- tampilan ----------
   let lastKey = "";
   function render() {
@@ -1024,6 +1302,9 @@
     if (state.gameId === "kebun-alin" && ["intro", "go", "play"].includes(phase)) return renderGarden(phase, view, mine);
     if (state.gameId === "joget-alin" && ["intro", "go", "play"].includes(phase)) return renderDance(phase, view, mine);
     if (state.gameId === "patung-joget" && ["intro", "go", "dance", "freeze", "result"].includes(phase)) return renderStatue(phase, view, mine);
+    if (state.gameId === "puzzle-bersama" && (phase === "build" || phase === "done")) return renderPuzzle(phase, view);
+    if (state.gameId === "tulis-huruf" && (phase === "write" || phase === "show")) return renderWrite(phase, view, mine);
+    wrEnd();
     stopStatue();
     renderStatue.asked = false;
     stopBlow();

@@ -1288,3 +1288,219 @@ html {
 .anom.revealed .anom-tile.picked {
   opacity: 1;
 }
+
+/* ---------- Puzzle Bersama ---------- */
+#puzzle {
+  flex-direction: column;
+  position: relative;
+}
+.pz-timer {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--leaf), var(--sun));
+  border-radius: 999px;
+  transform-origin: left;
+}
+.pz-stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding-left: 12vw; /* ruang untuk Alin */
+}
+.pz-board {
+  position: relative;
+  height: 56vh;
+  aspect-ratio: 4 / 3;
+  border-radius: 2vh;
+  background: #fff;
+  box-shadow: 0 0 0 1vh #fff, var(--shadow);
+}
+.pz-ghost {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2vh;
+  opacity: 0.3;
+  filter: saturate(0.5);
+}
+.pz-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
+}
+.pz-cell {
+  position: relative;
+  overflow: hidden;
+  outline: 0.25vh dashed rgba(43, 33, 64, 0.35);
+  outline-offset: -0.4vh;
+}
+.pz-cell.on {
+  outline: 0.15vh solid rgba(255, 255, 255, 0.7);
+  outline-offset: -0.15vh;
+}
+.pz-cell.pop {
+  z-index: 1;
+  animation: pz-pop 0.6s ease-out;
+}
+@keyframes pz-pop {
+  0% { transform: scale(1.35); box-shadow: 0 0 4vh 1vh #ffc400; }
+  100% { transform: scale(1); box-shadow: none; }
+}
+.pz-board.done .pz-cell.on {
+  outline-color: transparent;
+}
+.pz-board.done {
+  animation: pz-done 0.9s ease-out;
+  box-shadow: 0 0 0 1vh #ffc400, 0 0 6vh 2vh rgba(255, 196, 0, 0.6);
+}
+@keyframes pz-done {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.badge.pz-left {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  font-size: 1.8rem;
+  font-weight: 800;
+  padding: 0.1em 0.35em;
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  animation: none;
+}
+.players-row .pcard.cheer {
+  animation: pz-cheer 0.6s ease-out;
+}
+@keyframes pz-cheer {
+  30% { transform: translateY(-2vh) scale(1.08); }
+}
+
+/* ---------- Tulis Huruf ---------- */
+#write {
+  flex-direction: column;
+  position: relative;
+}
+.wr-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+  padding: 2vh 0 2vh 17vw; /* ruang untuk Alin */
+}
+.wr-target {
+  flex: none;
+  width: 38vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2vh;
+  padding: 3vh;
+  background: #fff;
+  border-radius: 4vh;
+  box-shadow: var(--shadow);
+}
+.wr-letter {
+  width: 32vh;
+  height: 32vh;
+}
+.wr-word {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  min-height: 9vh;
+}
+.wr-pic {
+  font-size: 8vh;
+  line-height: 1;
+}
+.wr-text {
+  font-size: 5.5vh;
+  font-weight: 800;
+  color: var(--muted);
+}
+.wr-text b {
+  color: #ff7a59;
+}
+.wr-count {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  gap: 0.6vh 0.8vw;
+  font-size: 5vh;
+  line-height: 1;
+}
+.wr-count span {
+  animation: pop-in 0.4s backwards;
+  animation-delay: calc(var(--i) * 0.15s);
+}
+.wr-boards {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  align-content: center;
+  justify-items: center;
+  gap: 2vh 1.5vw;
+}
+.wr-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8vh;
+  width: 100%;
+  max-width: 46vh;
+  transition: opacity 0.3s;
+}
+.wr-board.off {
+  opacity: 0.4;
+}
+.wr-pad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 30vh;
+  max-width: 30vh;
+  background: #fff;
+  border-radius: 2.4vh;
+  border: 0.6vh solid var(--pc);
+  box-shadow: var(--shadow);
+}
+.wr-boards.solo .wr-pad {
+  max-height: 52vh;
+  max-width: 52vh;
+}
+.wr-pad .lt-svg,
+.wr-pad canvas {
+  position: absolute;
+  inset: 6%;
+  width: 88%;
+  height: 88%;
+}
+.wr-board.done .wr-pad {
+  border-color: #ffc400;
+  box-shadow: 0 0 0 0.6vh #fff, 0 0 3vh 1vh rgba(255, 196, 0, 0.6);
+  animation: pop-in 0.5s ease-out;
+}
+.wr-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5vw;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.wr-name .pav {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+.wr-mark {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.wr-alin .alin {
+  height: 26vh;
+}

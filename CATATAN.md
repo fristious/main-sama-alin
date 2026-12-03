@@ -29,6 +29,8 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 | Game 10: **Lukis Bersama** (menggambar dengan jari, galeri di TV) | Selesai di versi uji (2026-12-02), diuji headless (3 ronde, 2 pemain, HP dimuat ulang di tengah ronde); belum di HP/TV sungguhan |
 | Game 11: **Patung Joget** (joget saat musik, diam saat berhenti; sensor gerak / tekan-tahan) | Selesai di versi uji (2026-12-03), diuji headless (2 pemain: tekan-tahan + HP tiruan yang terus bergoyang, 6 ronde, bintang tepat); kepekaan sensor belum diuji di HP sungguhan |
 | Game 12: **Tebak Anomali** (deretan gambar sama, satu beda; tekan kotak warna yang sama posisinya di HP) | Selesai di versi uji (2026-12-03), diuji headless (2 pemain: benar + salah, 8 ronde, bintang tepat); pilihan game di HP kini 6 kolom supaya 12 game muat |
+| Game 13: **Puzzle Bersama** (kerja sama: kepingan dibagi ke HP, seret ke papan) | Selesai di versi uji (2026-12-03), diuji headless (seret + tekan-tekan, salah 2x → bantuan, pemain terputus → kepingan pindah, 3 puzzle); pilihan game di HP kini 7 kolom |
+| Game 14: **Tulis Huruf** (menebalkan huruf/angka dengan jari, tulisan semua tampil langsung di TV) | Selesai di versi uji (2026-12-03), diuji headless (2 pemain: telusur rapi + coretan asal, 6 ronde, bintang tepat); 31 bentuk huruf/angka dicek visual; belum dicoba jari anak sungguhan |
 | Uji di HP sungguhan (ROG Phone 3, iPhone 15 Pro) | **Belum** |
 | Uji di TV sungguhan (Mi TV Stick, STB IndiHome, Hisense) | **Belum** |
 
@@ -218,6 +220,23 @@ string CSS `style` ke TV (dan ke HP saat jawaban dibuka). Warna kotak dari `ANOM
 (kotak polos, tanpa gambar, supaya semua melihat TV). TV `renderAnom` memakai wadah `#quiz`; setelah 60% waktu gambar yang beda
 bergoyang pelan (petunjuk); saat dibuka, yang beda dilingkari emas dan avatar pemain muncul di kotak pilihannya. Tanpa rekaman
 suara Alin baru ("Mana yang beda?" dan penjelasan hanya tulisan + `say()` bila TV punya suara Indonesia).
+
+**Puzzle Bersama (2026-12-03):** kelas `PuzzleBersama` (fase intro → 3× [build ≤150 dtk → done 6,5 dtk] → end). Gambar ada di
+`public/puzzle.js` (`Puzzle.SCENES`: latar gradien + emoji/`alin:pose` di posisi persen, rasio 4:3; dipakai TV dan HP;
+nama gambar juga di `PUZZLE_SCENES` server). Ukuran 3×2 → 3×3 → 4×3 (`PUZZLE_SIZES`, dinaikkan bila pemain lebih banyak dari
+kepingan). Kepingan ke-i = kotak ke-i, dibagi acak rata ke pemain online; kepingan pemain terputus dipindah tiap 2 dtk
+(`rehome`). HP: `{t:"place", piece, cell}`; benar +1 bintang, salah → event `wrong` (kepingan bergoyang kembali), 2× salah
+pada kepingan yang sama → kotak tujuannya berkedip (dihitung di HP). Selesai: semua pemain +1 bintang; waktu habis: Alin
+melengkapi. TV: papan berbayang (gambar pudar) + kepingan terpasang, lencana 🧩 sisa kepingan tiap pemain.
+
+**Tulis Huruf (2026-12-03):** kelas `TulisHuruf` (intro → 6× [write ≤45 dtk → show 6 dtk] → end; ronde: 2 huruf garis lurus,
+1 angka mudah, 2 huruf lengkung, 1 angka lengkung; `WRITE_EASY/CURVY`, angka disertai benda sebanyak angkanya). Bentuk huruf di
+`public/letters.js` (`Letters.GLYPHS`: goresan jalur SVG 100×100 dalam urutan menulis; `svg()` = jalur pudar + putus-putus +
+titik awal bernomor, titik yang menumpuk digeser maju; `samples()`; `ink()`). Penilaian di HP (`pad.js` bagian Tulis Huruf):
+titik contoh tiap 2,5 satuan tertutup bila tinta lewat ≤ `COVER_R 10`; selesai bila tiap goresan ≥ 80% → `{t:"done", acc}`
+(acc = bagian tinta ≤ `NEAT_R 13` dari jalur); server: selesai +1 bintang, acc ≥ 0,75 (rapi) +1 lagi. Titik awal goresan yang
+belum selesai berdenyut oranye. Tinta dikirim `{t:"ink"}`/`{t:"clear"}` dan diteruskan ke TV (nama pesan sama dengan Lukis
+Bersama; `tv.js` memilih menurut `gameId`). Penyetelan setelah dicoba anak: `COVER_R`, `NEAT_R`, `DONE_AT` di `pad.js`.
 
 **Memuat arena saat dipilih (2026-12-03):** `tv.html` tidak lagi memuat `tv-*.js` di awal. Alamatnya ada di
 `<template id="arena-scripts">` (tidak dijalankan, tapi tetap diberi `?v=` oleh `stampHtml`); `tv.js` `loadArena(kind)` mengunduh
