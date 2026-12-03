@@ -28,6 +28,9 @@
   const ANIMS = {
     idle: { key: "alin-diam", file: "diam", fw: 147, fh: 300, frames: 30, fps: 10, random: true },
     joget: { key: "alin-joget", file: "joget", fw: 162, fh: 300, frames: 30, fps: 12.5 },
+    // "melambai": melambai sambil tersenyum (assets/alin/melambai-hijau.gif -> alin/melambai-gerak.webp; <img>: alin/melambai-anim.webp,
+    // dipakai di lobi TV). Belum dipakai arena; tambahkan "melambai" ke AlinAnim.preload(...) bila perlu.
+    melambai: { key: "alin-melambai-gerak", file: "melambai-gerak", fw: 168, fh: 300, frames: 30, fps: 10 },
     // "sorak": melompat gembira, tangan ke atas (assets/alin/sorak-hijau.gif -> alin/sorak-gerak.webp; <img>: alin/sorak-anim.webp)
     sorak: { key: "alin-sorak-gerak", file: "sorak-gerak", fw: 164, fh: 300, frames: 30, fps: 10 },
     // "berpikir": telunjuk di dagu, melirik (assets/alin/berpikir-hijau.gif). Versi <img>: alin/berpikir-anim.webp (100 ms/frame).

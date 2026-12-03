@@ -252,7 +252,7 @@
       bubble($("lobby-bubble"), "Hore, ada teman baru!");
       setTimeout(lobbyBubble, 2700);
       clearTimeout(onEvent.alinT);
-      onEvent.alinT = setTimeout(() => setAlin(a, "melambai"), 1400);
+      onEvent.alinT = setTimeout(() => setAlin(a, "melambai-anim"), 1400);
     }
     else if (e.t === "caught-moving") statueCaught(e.pid);
     else if (e.t === "placed") puzzlePlaced(e.pid, e.piece);

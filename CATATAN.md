@@ -56,6 +56,8 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 - Animasi bersorak (2026-12-03): `assets/alin/sorak-hijau.gif` → `alin/sorak-gerak.webp` (164×300) + `alin/sorak-anim.webp`.
   Arena: pose "sorak" otomatis beranimasi (semua arena memuat ["idle","sorak"]). Layar CSS: akhir TV (kiri), akhir HP (bintang terbanyak),
   Patung Joget (semua jadi patung), Tulis Huruf, Puzzle. `sprite.alinPose` = pose terakhir (dipakai Tangkap Buah, bukan nama tekstur).
+- Animasi melambai (2026-12-03): `assets/alin/melambai-hijau.gif` → `alin/melambai-gerak.webp` (168×300) + `alin/melambai-anim.webp`;
+  dipakai Alin di lobi TV (menggantikan gambar melambai + goyangan CSS).
 - `AlinAnim.preload(scene, poses)` hanya memuat animasi yang disebut (bawaan ["idle"]; Joget Alin ["idle","joget"]).
 - Animasi lari di arena: `tools/kunci_hijau.py` (argumen bawaan = lari) (2026-12-03): GIF 3D berlatar hijau `assets/alin/run-hijau.gif` (30 frame) → chroma key → `public/alin/lari-3d.webp`
   (grid 6x5, frame 163×300; nama baru supaya cache 30 hari tidak memakai lembar lama). Dipakai Tangkap Buah & Balap Putri
