@@ -27,6 +27,8 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 | Game 8: **Ingat Kartu** (bergiliran, kartu berpasangan) | Selesai di versi uji (2026-12-02), diuji headless (2 pemain sampai semua pasangan ketemu); belum di HP/TV sungguhan |
 | Game 9: **Joget Alin** (ketuk warna mengikuti musik) | Selesai di versi uji (2026-12-02), diuji headless (robot tepat waktu ±74% kena di 3 fps, ketukan asal tanpa hukuman, lagu selesai sendiri); belum di HP/TV sungguhan |
 | Game 10: **Lukis Bersama** (menggambar dengan jari, galeri di TV) | Selesai di versi uji (2026-12-02), diuji headless (3 ronde, 2 pemain, HP dimuat ulang di tengah ronde); belum di HP/TV sungguhan |
+| Game 11: **Patung Joget** (joget saat musik, diam saat berhenti; sensor gerak / tekan-tahan) | Selesai di versi uji (2026-12-03), diuji headless (2 pemain: tekan-tahan + HP tiruan yang terus bergoyang, 6 ronde, bintang tepat); kepekaan sensor belum diuji di HP sungguhan |
+| Game 12: **Tebak Anomali** (deretan gambar sama, satu beda; tekan kotak warna yang sama posisinya di HP) | Selesai di versi uji (2026-12-03), diuji headless (2 pemain: benar + salah, 8 ronde, bintang tepat); pilihan game di HP kini 6 kolom supaya 12 game muat |
 | Uji di HP sungguhan (ROG Phone 3, iPhone 15 Pro) | **Belum** |
 | Uji di TV sungguhan (Mi TV Stick, STB IndiHome, Hisense) | **Belum** |
 
@@ -198,6 +200,24 @@ public/sounds/       Suara hewan (dari rekaman Rumah 3D myhome)
 public/vendor/       phaser-4.2.1.min.js (Phaser 4, sejak 2026-12-01; nama berversi agar cache 30 hari tidak memakai versi lama)
 assets/              Logo asli (logo-transparan.png) -> public/logo.webp & logo.png
 ```
+
+**Patung Joget (2026-12-03):** kelas `PatungJoget` di `game/games.js` (bukan arena Phaser: layar CSS `#statue` di `tv.js`
+`renderStatue`, ringan untuk TV). Fase intro (Siap = izin sensor) → go (aba-aba Alin) → 6× [dance 5-10 dtk acak → freeze 4 dtk →
+result 2,6 dtk] → end. HP mengirim `{t:"move", x:0..1}` = puncak gerakan sejak kiriman terakhir (`statueLoop` di `pad.js`, memakai
+listener sensor Kebun Alin `onShake`, `garden.peakMag`; tekan-tahan layar = 0,9). Server: `DANCE_LEVEL 0.15` × `DANCE_HITS 3`
+laporan = bintang joget; saat freeze, setelah `GRACE_MS 900` (waktu bereaksi + getar HP), gerakan > `MOVE_LIMIT 0.3` = goyang
+(tanpa bintang diam, bukan minus). TV: `{t:"wiggle"}` menggoyangkan kartu pemain, musik `sounds/sfx/patung-musik.m4a`
+(ElevenLabs, 75 dtk, diulang) dijeda saat freeze dan dilanjutkan dari titik yang sama (`statueMusic`), efek
+`patung-diam.m4a`. Penyetelan setelah dicoba di HP: kepekaan `(mag - 0.8) / 5` di `statueLoop`, `MOVE_LIMIT`, `GRACE_MS`.
+Belum ada rekaman suara Alin untuk "Ayo joget!" / "Diam!" (balon hanya tulisan; bisa ditambah ke `VOICE`).
+
+**Tebak Anomali (2026-12-03):** kelas `TebakAnomali extends TebakHewan` (alur question/reveal/bintang sama). Tiap ronde: n gambar
+(6 → 8/9 → 12, `ANOM_LEVELS`), satu di posisi `at` berbeda: terbalik, miring (45° lalu 22°), cermin (hanya `side`), besar/kecil,
+warna (`hue-rotate` 180°/100°/55°, hanya `color`), atau kembar (emoji mirip, `ANOM_TWINS_EASY/HARD`). Gaya beda dikirim sebagai
+string CSS `style` ke TV (dan ke HP saat jawaban dibuka). Warna kotak dari `ANOM_PALETTE` di server, sama di TV (bingkai) dan HP
+(kotak polos, tanpa gambar, supaya semua melihat TV). TV `renderAnom` memakai wadah `#quiz`; setelah 60% waktu gambar yang beda
+bergoyang pelan (petunjuk); saat dibuka, yang beda dilingkari emas dan avatar pemain muncul di kotak pilihannya. Tanpa rekaman
+suara Alin baru ("Mana yang beda?" dan penjelasan hanya tulisan + `say()` bila TV punya suara Indonesia).
 
 **Memuat arena saat dipilih (2026-12-03):** `tv.html` tidak lagi memuat `tv-*.js` di awal. Alamatnya ada di
 `<template id="arena-scripts">` (tidak dijalankan, tapi tetap diberi `?v=` oleh `stampHtml`); `tv.js` `loadArena(kind)` mengunduh

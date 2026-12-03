@@ -46,6 +46,8 @@
       <button class="game-pick" data-game="ingat-kartu"><span class="emoji">🃏</span><b>Ingat Kartu</b></button>
       <button class="game-pick" data-game="joget-alin"><span class="emoji">💃</span><b>Joget Alin</b></button>
       <button class="game-pick" data-game="lukis-bersama"><span class="emoji">🎨</span><b>Lukis Bersama</b></button>
+      <button class="game-pick" data-game="patung-joget"><span class="emoji">🕺</span><b>Patung Joget</b></button>
+      <button class="game-pick" data-game="tebak-anomali"><span class="emoji">🔍</span><b>Tebak Anomali</b></button>
     </div>
   </section>
 
@@ -193,6 +195,24 @@
       </div>
     </div>
     <div id="gp-full" class="rp-place hidden"><span class="emoji">🌈</span><span>Kebun penuh! Hebat!</span></div>
+  </section>
+
+  <!-- Patung Joget: siap (izin sensor gerak) lalu layar besar Joget!/Diam! -->
+  <section id="s-statue-ready" class="screen center">
+    <img id="sr-alin" class="alin fr-alin" src="alin/crouch.webp" alt="" data-pose="crouch" draggable="false">
+    <p class="lead big"><span class="emoji">🕺</span> Patung Joget!</p>
+    <p class="lead">Pegang HP. <b>Musik main</b>: joget! <b>Musik berhenti</b>: diam seperti patung!</p>
+    <button id="sr-ready" class="btn green big">Siap! <span class="emoji">✋</span></button>
+    <p id="sr-waiting" class="lead hidden">Menunggu yang lain…</p>
+  </section>
+
+  <section id="s-statue-play" class="screen statue-play">
+    <div id="sp-pad" class="statue-pad">
+      <div id="sp-avatar" class="statue-avatar emoji"></div>
+      <p id="sp-word" class="statue-word"></p>
+      <p id="sp-sub" class="garden-sub hidden">Tekan dan tahan untuk joget, lepas untuk diam</p>
+    </div>
+    <div id="sp-stars" class="e-stars"></div>
   </section>
 
   <!-- Ingat Kartu: kisi kartu (aktif hanya saat giliran sendiri) -->

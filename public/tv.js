@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   // Jalur dasar (mis. "/alin/" di fristious.my.id, "/" di jaringan rumah): semua alamat relatif terhadapnya.
   const BASE = location.pathname.replace(/[^/]*$/, "");
-  const screens = ["lobby", "intro", "play", "fruit", "race", "throw", "blow", "garden", "memory", "dance", "paint", "end"];
+  const screens = ["lobby", "intro", "play", "fruit", "race", "throw", "blow", "garden", "memory", "dance", "paint", "statue", "end"];
   let ws = null;
   let state = null;
   let lastPhase = null;
@@ -170,6 +170,7 @@
       render();
     } else if (m.t === "event") onEvent(m.ev);
     else if (m.t === "input") arenaEngine()?.input(m.pid, m.x);
+    else if (m.t === "wiggle") statueWiggle(m.pid, m.x);
     else if (m.t === "throw" && window.ThrowGame) {
       ThrowGame.throwBall(m.pid, m.aim, m.power);
       sfx.whoosh();
@@ -197,6 +198,8 @@
       clearTimeout(onEvent.alinT);
       onEvent.alinT = setTimeout(() => setAlin(a, "melambai"), 1400);
     }
+    else if (e.t === "caught-moving") statueCaught(e.pid);
+    else if (e.t === "statue-result") statueResult(e);
     else if (e.t === "answered") sfx.answered();
     else if (e.t === "flip") {
       sfx.answered();
@@ -268,11 +271,16 @@
     const { phase, players, view } = state;
     if (phase !== "lobby") pilihSaid = false;
     const kind = ARENAS[state.gameId] && ["intro", "go", "play"].includes(phase) ? ARENAS[state.gameId] : null;
+    if (lastPhase === "dance" && phase !== "dance") statueMusic.pause();
+    if (phase === "lobby" || phase === "end") statueMusic.reset();
     if (!kind && lastPhase === "play" && lastArena) {
       ENGINES[lastArena]()?.stop();
       stopMusic();
     }
-    if (kind) {
+    if (state.gameId === "patung-joget" && STATUE_PHASES.includes(phase)) {
+      show("statue");
+      renderStatue(phase, players, view);
+    } else if (kind) {
       show(kind);
       if (ENGINES[kind]()) renderArena(kind, phase, players, view);
       else awaitArena(kind);
@@ -317,6 +325,7 @@
   // Layar pembuka game tanpa arena: [judul, petunjuk, pose Alin]
   const INTROS = {
     "tebak-hewan": ["Tebak Hewan!", "Lihat atau dengar hewannya, lalu tekan gambar yang sama di HP", "kaca-pembesar"],
+    "tebak-anomali": ["Tebak Anomali!", "Semua gambar sama, tapi ada satu yang beda sendiri. Temukan, lalu tekan kotak yang warnanya sama di HP!", "kaca-pembesar"],
     "kuis-pintar": ["Kuis Pintar!", "Hitung bendanya atau tebak huruf depannya, lalu tekan jawabannya di HP", "menunjuk"],
     "lukis-bersama": ["Lukis Bersama!", "Lihat gambar di TV, lalu gambar dengan jari di HP. Gambarmu muncul di sini!", "menunjuk"],
     "ingat-kartu": ["Ingat Kartu!", "Bergiliran buka dua kartu di HP. Ingat-ingat hewannya, cari pasangannya!", "kaca-pembesar"],
@@ -476,6 +485,187 @@
     }
   }
   renderMemory.t = 0;
+
+  // ---------- Patung Joget: musik main = joget, musik berhenti = diam (layar CSS, tanpa Phaser) ----------
+  const STATUE_PHASES = ["intro", "go", "dance", "freeze", "result"];
+  const DANCE_POSES = ["jump-1", "sorak", "jump-2", "tertawa"];
+  /** Musik yang bisa dijeda dan dilanjutkan dari titik yang sama (berulang di akhir lagu). */
+  const statueMusic = {
+    src: /** @type {AudioBufferSourceNode | null} */ (null),
+    gain: /** @type {GainNode | null} */ (null),
+    offset: 0,
+    startedAt: 0,
+    async play() {
+      if (!ctx || this.src) return;
+      try {
+        const b = await load("sfx/patung-musik");
+        if (this.src || !state || state.phase !== "dance") return;
+        const s = ctx.createBufferSource();
+        const g = ctx.createGain();
+        s.buffer = b;
+        s.loop = true;
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.4, ctx.currentTime + 0.15);
+        s.connect(g).connect(ctx.destination);
+        const off = this.offset % b.duration;
+        s.start(0, off);
+        this.src = s;
+        this.gain = g;
+        this.startedAt = ctx.currentTime - off;
+      } catch {
+        /* musik gagal dimuat: permainan tetap jalan (papan Joget/Diam di TV) */
+      }
+    },
+    /** Berhenti mendadak (itulah aba-abanya), posisi lagu disimpan. */
+    pause() {
+      if (!this.src || !ctx) return;
+      this.offset = ctx.currentTime - this.startedAt;
+      try {
+        this.gain.gain.setValueAtTime(this.gain.gain.value, ctx.currentTime);
+        this.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.06);
+        this.src.stop(ctx.currentTime + 0.08);
+      } catch {}
+      this.src = null;
+      this.gain = null;
+    },
+    reset() {
+      this.pause();
+      this.offset = 0;
+    },
+  };
+  const stWiggle = new Map(); // pid -> waktu terakhir bergerak
+  let stPoseTimer = 0;
+  let stPose = 0;
+
+  function statueWiggle(pid, x) {
+    if (x < 0.15) return;
+    stWiggle.set(pid, Date.now());
+    const card = $("st-players").querySelector(`[data-pid="${pid}"]`);
+    if (!card) return;
+    card.style.setProperty("--wl", Math.min(1, x).toFixed(2));
+    card.classList.add("wig");
+    clearTimeout(card._wt);
+    card._wt = setTimeout(() => card.classList.remove("wig"), 450);
+  }
+  function statueCaught(pid) {
+    const card = $("st-players").querySelector(`[data-pid="${pid}"]`);
+    sfx.bump();
+    if (card) {
+      card.classList.remove("caught");
+      card.offsetWidth;
+      card.classList.add("caught");
+    }
+  }
+  function statueResult(e) {
+    if (e.still > 0) {
+      playSample("sfx/benar", { gain: 0.8 });
+      confetti(40 + e.still * 15);
+    }
+    if (e.moved > 0) setTimeout(() => sfx.miss(), e.still ? 500 : 0);
+  }
+
+  function renderStatue(phase, players, v) {
+    const overlay = $("st-overlay");
+    const stage = $("st-stage");
+    const sign = $("st-sign");
+    const changed = lastPhase !== phase;
+    $("st-round").innerHTML = v.round ? `${emo("🕺")} Ronde ${Math.min(v.round, v.rounds)}/${v.rounds}` : `${emo("🕺")} Patung Joget`;
+    // kartu pemain: dibuat ulang hanya bila daftar pemain berubah (supaya animasi goyang tidak terputus)
+    const row = $("st-players");
+    const key = players.map((p) => `${p.pid}:${p.online ? 1 : 0}`).join();
+    if (row.dataset.key !== key) {
+      row.dataset.key = key;
+      row.replaceChildren(
+        ...players.map((p) => {
+          const d = pcard(p, `<div class="stars">${emo("⭐")} <b>${p.stars}</b></div><span class="st-badge"></span>`);
+          d.dataset.pid = p.pid;
+          return d;
+        }),
+      );
+    }
+    for (const p of players) {
+      const d = /** @type {HTMLElement | null} */ (row.querySelector(`[data-pid="${p.pid}"]`));
+      if (!d) continue;
+      d.querySelector(".stars b").textContent = String(p.stars);
+      const moved = v.moved.includes(p.pid);
+      const still = phase === "result" && v.still.includes(p.pid);
+      d.classList.toggle("moved", (phase === "freeze" || phase === "result") && moved);
+      d.classList.toggle("frozen", phase === "freeze" && !moved);
+      d.classList.toggle("still", still);
+      d.classList.toggle("danced", phase === "dance" && v.danced.includes(p.pid));
+      const badge = /** @type {HTMLElement} */ (d.querySelector(".st-badge"));
+      const b = still ? "⭐" : (phase === "freeze" || phase === "result") && moved ? "😆" : phase === "dance" && v.danced.includes(p.pid) ? "🎵" : "";
+      if (badge.dataset.e !== b) {
+        badge.dataset.e = b;
+        badge.innerHTML = b ? emo(b) : "";
+      }
+    }
+
+    stage.classList.toggle("disco", phase === "dance");
+    stage.classList.toggle("ice", phase === "freeze" || phase === "result");
+    if (phase === "intro" || phase === "go") {
+      overlay.classList.remove("hidden");
+      $("st-ready").replaceChildren(
+        ...players.map((p) => {
+          const d = document.createElement("div");
+          const ok = v.ready.includes(p.pid);
+          d.className = `who${ok ? " ok" : ""}`;
+          d.innerHTML = `${emo(p.avatar)}${ok ? `<span class="tick">${emo("✋")}</span>` : ""}`;
+          return d;
+        }),
+      );
+      setAlin($("st-oalin"), phase === "go" ? "jump-3" : "crouch");
+      const said = bubble($("st-obubble"), phase === "go" ? "Siap? Satu, dua, tiga… Ayo!" : "Ayo joget sama Alin!");
+      $("st-wait").classList.toggle("hidden", phase === "go");
+      if (phase === "intro") $("st-count").textContent = "";
+      if (phase === "go" && changed) {
+        const el = $("st-count");
+        el.textContent = "";
+        said.then(() => COUNT_AT.forEach(([at, label], i) => setTimeout(() => {
+          el.innerHTML = `<span>${label}</span>`;
+          if (i === COUNT_AT.length - 1) sfx.go();
+        }, at * 1000)));
+      }
+      sign.className = "st-sign";
+      sign.innerHTML = "";
+      return;
+    }
+    overlay.classList.add("hidden");
+    clearInterval(stPoseTimer);
+    stPoseTimer = 0;
+    if (phase === "dance") {
+      if (changed) {
+        sign.className = "st-sign dance show";
+        sign.innerHTML = `${emo("🎶")}<span>Joget!</span>`;
+        bubble($("st-bubble"), "Ayo joget!", { voice: false });
+        statueMusic.play();
+      }
+      // Alin berjoget: ganti pose mengikuti ketukan lagu (±118 BPM, satu pose tiap 2 ketukan)
+      const step = () => setAlin($("st-alin"), DANCE_POSES[stPose++ % DANCE_POSES.length]);
+      step();
+      stPoseTimer = setInterval(step, 1017);
+      $("st-alin").classList.add("st-dancing");
+    } else {
+      $("st-alin").classList.remove("st-dancing");
+      if (phase === "freeze") {
+        if (changed) {
+          statueMusic.pause();
+          playSample("sfx/patung-diam", { gain: 0.9 });
+          sign.className = "st-sign freeze show";
+          sign.innerHTML = `${emo("✋")}<span>Diam!</span>`;
+          setAlin($("st-alin"), "kaget-lucu");
+          bubble($("st-bubble"), "Diam! Jadi patung!", { voice: false });
+        }
+      } else if (phase === "result" && changed) {
+        const anyMoved = v.moved.length > 0;
+        const allStill = players.filter((p) => p.online).every((p) => v.still.includes(p.pid));
+        setAlin($("st-alin"), allStill ? "sorak" : "tertawa");
+        bubble($("st-bubble"), allStill ? "Hebat, semua jadi patung!" : anyMoved ? "Hihi, ada yang goyang!" : "Hebat!", { voice: false });
+        sign.className = "st-sign result show";
+        sign.innerHTML = allStill ? `${emo("🗿")}<span>Patung hebat!</span>` : `${emo("😆")}<span>Hihi!</span>`;
+      }
+    }
+  }
 
   // ---------- arena Phaser: Tangkap Buah ("fruit") dan Balap Putri ("race") ----------
   const ARENAS = { "tangkap-buah": "fruit", "balap-putri": "race", "lempar-bola": "throw", "tiup-gelembung": "blow", "kebun-alin": "garden", "joget-alin": "dance" };
@@ -697,6 +887,50 @@
     }
   }
 
+  // Tebak Anomali: deretan gambar sama (kotak berbingkai warna, sama dengan kotak di HP), satu berbeda.
+  // Saat jawaban dibuka: yang beda dilingkari, avatar pemain muncul di kotak yang mereka pilih.
+  let anomHint = 0;
+  function renderAnom(phase, v, players, isNew) {
+    $("subject").classList.add("hidden");
+    $("pedestal").classList.add("hidden");
+    $("subject-name").classList.add("hidden");
+    const q = $("quiz");
+    q.classList.remove("hidden");
+    $("prompt").textContent = phase === "reveal" ? "Ketemu!" : "Cari yang beda!";
+    const key = `anom:${v.round}:${v.n}:${v.at}:${v.base}`;
+    if (q.dataset.key !== key) {
+      q.dataset.key = key;
+      const rows = Math.ceil(v.n / v.cols);
+      q.innerHTML = `<div class="anom" style="--cols:${v.cols};--rows:${rows}">${v.colors
+        .map((c, i) => `<div class="anom-tile" style="--c:${c};--i:${i}"><div class="anom-pic"${i === v.at && v.style ? ` style="${v.style}"` : ""}>${emo(i === v.at ? v.odd : v.base)}</div><div class="anom-who"></div></div>`)
+        .join("")}</div>`;
+    }
+    const grid = /** @type {HTMLElement} */ (q.firstElementChild);
+    const tiles = [...grid.children];
+    clearTimeout(anomHint);
+    if (phase === "question") {
+      grid.classList.remove("revealed");
+      // petunjuk untuk si kecil: setelah 60% waktu, gambar yang beda bergoyang pelan
+      const delay = isNew ? v.askMs * 0.6 : 0;
+      if (isNew) tiles[v.at].classList.remove("hint");
+      if (isNew) anomHint = setTimeout(() => state && state.phase === "question" && tiles[v.at].classList.add("hint"), delay);
+    } else {
+      grid.classList.add("revealed");
+      tiles.forEach((t, i) => t.classList.toggle("odd", i === v.at));
+      for (const t of tiles) {
+        /** @type {HTMLElement} */ (t.querySelector(".anom-who")).innerHTML = "";
+        t.classList.remove("picked");
+      }
+      for (const [pid, at] of Object.entries(v.picks || {})) {
+        const p = players.find((x) => x.pid === pid);
+        const who = tiles[at]?.querySelector(".anom-who");
+        if (p && who) tiles[at].classList.add("picked");
+        if (p && who) who.insertAdjacentHTML("beforeend", `<span class="anom-av" style="--pc:${p.color}">${emo(p.avatar)}</span>`);
+      }
+    }
+  }
+  renderAnom.said = 0;
+
   // Ucapkan jawaban bila browser punya suara Bahasa Indonesia (banyak TV tidak punya: diam saja)
   function say(text) {
     try {
@@ -715,7 +949,8 @@
   function renderPlay(phase, players, v) {
     $("round").textContent = `Ronde ${v.round} / ${v.rounds}`;
     const isQuiz = state.gameId === "kuis-pintar";
-    if (!isQuiz) {
+    const isAnom = state.gameId === "tebak-anomali";
+    if (!isQuiz && !isAnom) {
       $("quiz").classList.add("hidden");
       $("subject").classList.remove("hidden");
       $("pedestal").classList.remove("hidden");
@@ -723,7 +958,31 @@
     }
     const subj = $("subject");
     const isNewQuestion = phase === "question" && (lastRound !== v.round || lastPhase !== "question");
-    if (isQuiz) {
+    if (isAnom) {
+      renderAnom(phase, v, players, isNewQuestion);
+      if (phase === "question") {
+        setAlin($("play-alin"), "kaca-pembesar");
+        bubble($("play-bubble"), "Mana yang beda?", { voice: false });
+        renderAnom.said = 0;
+        if (isNewQuestion) startTimer(v.askMs);
+      } else {
+        stopTimer();
+        if (renderAnom.said !== v.round) {
+          renderAnom.said = v.round;
+          const anyRight = Object.values(v.results || {}).some(Boolean);
+          setAlin($("play-alin"), anyRight ? "senang" : "kaget-lucu");
+          // "Yeay, betul!"/"Ups!" dulu, lalu penjelasan bedanya
+          bubble($("play-bubble"), anyRight ? "Yeay, betul!" : "Ups! Coba lagi ya");
+          const round = v.round;
+          setTimeout(() => {
+            if (!state || state.phase !== "reveal" || state.view.round !== round) return;
+            setAlin($("play-alin"), "menunjuk");
+            bubble($("play-bubble"), `Yang ini ${v.text}!`, { voice: false });
+            say(`Yang ini ${v.text}`);
+          }, 1800);
+        }
+      }
+    } else if (isQuiz) {
       renderQuiz(phase, v);
       if (phase === "question") {
         setAlin($("play-alin"), "bingung");

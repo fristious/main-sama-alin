@@ -1276,7 +1276,7 @@ body {
   #s-lobby .game-picks {
     grid-area: 2 / 2 / 5 / 3;
     align-self: start;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 8px;
   }
   .pick-alin {
@@ -1373,4 +1373,113 @@ body {
     margin-top: 0;
     flex-direction: row;
   }
+}
+
+/* ---------- Patung Joget: layar besar Joget! (hangat, avatar bergoyang mengikuti gerakan) / Diam! (es) ---------- */
+.statue-play.active {
+  flex-direction: column;
+  gap: 2vh;
+}
+.statue-pad {
+  --bg-a: #fff4e0;
+  --bg-b: #ffe0ec;
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border-radius: 28px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4vw;
+  background: linear-gradient(160deg, var(--bg-a), var(--bg-b));
+  box-shadow: 0 7px 0 rgba(43, 33, 64, 0.12);
+  transition: background 0.2s;
+}
+.statue-pad.dance {
+  --bg-a: #ffd27a;
+  --bg-b: #ff8fb8;
+}
+.statue-pad.freeze,
+.statue-pad.still {
+  --bg-a: #ffffff;
+  --bg-b: #9fd8f7;
+}
+.statue-pad.moved {
+  --bg-a: #fff4d6;
+  --bg-b: #ffd9a8;
+}
+.statue-avatar {
+  --lv: 0;
+  font-size: min(42vh, 30vw);
+  line-height: 1;
+  transform: rotate(calc(var(--lv) * 18deg)) scale(calc(1 + var(--lv) * 0.12));
+  transition: transform 0.08s linear;
+}
+.statue-avatar .emo {
+  height: min(42vh, 30vw);
+}
+.statue-pad.dance .statue-avatar {
+  animation: st-pad-bop 0.508s ease-in-out infinite;
+}
+@keyframes st-pad-bop {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5%; }
+}
+.statue-word {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  font-size: min(15vh, 9vw);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink);
+}
+.statue-word .emo {
+  height: 1em;
+}
+.statue-pad.dance .statue-word {
+  color: #b8331a;
+}
+.statue-pad.freeze .statue-word,
+.statue-pad.still .statue-word {
+  color: #1d6fa8;
+}
+.statue-pad.freeze .statue-avatar,
+.statue-pad.still .statue-avatar {
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 10px #ffffff);
+}
+.statue-pad .garden-sub {
+  font-size: 1rem;
+}
+
+/* ---------- Tebak Anomali: kotak warna dengan susunan sama seperti gambar di TV ---------- */
+.choices.anom {
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: min(2.4vw, 3vh);
+}
+.choices.anom button.tile {
+  border-radius: 22%;
+  background: var(--c);
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 65%, #000);
+  min-height: 0;
+}
+.choices.anom.locked button.tile {
+  opacity: 0.3;
+}
+.choices.anom.locked button.tile.mine {
+  opacity: 1;
+  outline: 6px solid var(--ink);
+  outline-offset: 3px;
+}
+.r-answer .emo {
+  display: inline-block;
+  font-size: 2.2em;
+  margin: 0 0.15em;
+  vertical-align: middle;
 }

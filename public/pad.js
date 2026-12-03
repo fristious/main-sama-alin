@@ -115,6 +115,9 @@
     else if (e.t === "finished") (buzz([60, 60, 120]), sfx("benar"));
     else if (e.t === "your-turn") (buzz([40, 60, 40]), toast("Giliranmu! 🃏", 1500));
     else if (e.t === "garden-full") (buzz([60, 60, 60, 60, 160]), sfx("benar"));
+    else if (e.t === "dance") buzz(40);
+    else if (e.t === "freeze") buzz(300); // getar saat "Diam!" (masih dalam jeda reaksi, tidak dihitung bergerak)
+    else if (e.t === "statue") (buzz([30, 40, 30]), sfx("benar", 0.7));
   }
 
   // ---------- masuk ----------
@@ -608,7 +611,7 @@
   // ---------- Kebun Alin: goyang HP = menyiram (kerasnya goyangan 0..1 sebagai "move"), tombol benih = menanam ----------
   // Goyangan dari percepatan tanpa gravitasi (atau selisih antar bacaan bila HP tidak menyediakannya). Tekan-tahan
   // penyiram selalu bisa dipakai (0,9), juga bila sensor gerak tidak ada.
-  const garden = { shake: 0, hold: false, level: 0, raf: 0, lastSent: 0, sent: -1, last: null, on: false, got: false, seedAt: 0 };
+  const garden = { shake: 0, peakMag: 0, hold: false, level: 0, raf: 0, lastSent: 0, sent: -1, last: null, on: false, got: false, seedAt: 0 };
   function onShake(e) {
     garden.got = true;
     const a = e.acceleration;
@@ -622,6 +625,7 @@
       garden.last = v;
     }
     garden.shake = Math.max(garden.shake, clamp((mag - 2.5) / 9, 0, 1));
+    garden.peakMag = Math.max(garden.peakMag, mag); // Patung Joget: lebih peka (lihat statueLoop)
   }
   async function startShake() {
     if (garden.on) return true;
@@ -718,6 +722,84 @@
   }
 
   renderGarden.asked = false;
+
+  // ---------- Patung Joget: kerasnya gerakan HP 0..1 ({t:"move", x} = puncak sejak kiriman terakhir) ----------
+  // Sensor sama dengan Kebun Alin (startShake/onShake), tapi lebih peka: diam memegang HP ±0,1-0,5 m/s², berjoget 3-10.
+  // Tanpa sensor: tekan-tahan layar = joget (0,9), lepas = diam.
+  const statue = { raf: 0, level: 0, peak: 0, hold: false, lastSent: 0, sent: -1 };
+  function statueLoop() {
+    statue.raf = requestAnimationFrame(statueLoop);
+    const mag = garden.peakMag;
+    garden.peakMag = 0;
+    const raw = Math.max(clamp((mag - 0.8) / 5, 0, 1), statue.hold ? 0.9 : 0);
+    statue.level = raw > statue.level ? raw : statue.level * 0.85;
+    if (statue.level < 0.02) statue.level = 0;
+    statue.peak = Math.max(statue.peak, statue.level);
+    $("sp-avatar").style.setProperty("--lv", statue.level.toFixed(3));
+    const ph = state?.phase;
+    if (ph !== "dance" && ph !== "freeze") return;
+    const now = Date.now();
+    const lv = Math.round(statue.peak * 100) / 100;
+    if (now - statue.lastSent > 100 && (Math.abs(lv - statue.sent) > 0.03 || (lv > 0 && now - statue.lastSent > 250))) {
+      statue.lastSent = now;
+      statue.sent = lv;
+      statue.peak = 0;
+      send({ t: "move", x: lv });
+    }
+  }
+  function stopStatue() {
+    if (statue.raf) cancelAnimationFrame(statue.raf);
+    statue.raf = 0;
+    statue.hold = false;
+    statue.level = statue.peak = 0;
+    statue.sent = -1;
+  }
+  $("sr-ready").onclick = async () => {
+    buzz(30);
+    keepAwake();
+    const ok = await startShake();
+    setTimeout(() => $("sp-sub").classList.toggle("hidden", ok && garden.got), 1500);
+    send({ t: "ready" });
+  };
+  const spPad = $("sp-pad");
+  spPad.addEventListener("pointerdown", (e) => {
+    spPad.setPointerCapture(e.pointerId);
+    statue.hold = true;
+  });
+  for (const ev of ["pointerup", "pointercancel"]) spPad.addEventListener(ev, () => (statue.hold = false));
+
+  function renderStatue(phase, v, mine) {
+    if (phase === "intro") {
+      $("sr-ready").classList.toggle("hidden", v.ready);
+      $("sr-waiting").classList.toggle("hidden", !v.ready);
+      setAlin($("sr-alin"), v.ready ? "idle" : "crouch");
+      return show("s-statue-ready");
+    }
+    // tersambung ulang di tengah permainan: sensor dinyalakan dari ketukan berikutnya
+    if (!garden.on && !renderStatue.asked) {
+      renderStatue.asked = true;
+      document.addEventListener("pointerdown", () => startShake(), { once: true });
+    }
+    const pad = $("sp-pad");
+    const word = $("sp-word");
+    setEmo($("sp-avatar"), mine.avatar);
+    $("sp-avatar").style.color = mine.color;
+    $("sp-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
+    const look = phase === "go" ? ["", "Siap-siap… lihat TV!"]
+      : phase === "dance" ? ["dance", `${emo("🎶")} Joget!`]
+      : phase === "freeze" ? [v.moved ? "freeze moved" : "freeze", v.moved ? `${emo("😆")} Ups, goyang!` : `${emo("✋")} Diam!`]
+      : v.still ? ["still", `${emo("⭐")} Hebat, patung!`]
+      : ["moved", `${emo("😆")} Hihi, goyang!`];
+    pad.className = `statue-pad ${look[0]}`;
+    if (word.dataset.k !== look[1]) {
+      word.dataset.k = look[1];
+      word.innerHTML = look[1];
+    }
+    if (!statue.raf) statueLoop();
+    keepAwake();
+    show("s-statue-play");
+  }
+  renderStatue.asked = false;
 
   // ---------- Ingat Kartu: buka kartu saat giliran sendiri ----------
   let mcSent = -1; // kartu yang baru diketuk (sebelum server membalas)
@@ -941,6 +1023,9 @@
     if (state.gameId === "tiup-gelembung" && ["intro", "go", "play"].includes(phase)) return renderBlow(phase, view, mine);
     if (state.gameId === "kebun-alin" && ["intro", "go", "play"].includes(phase)) return renderGarden(phase, view, mine);
     if (state.gameId === "joget-alin" && ["intro", "go", "play"].includes(phase)) return renderDance(phase, view, mine);
+    if (state.gameId === "patung-joget" && ["intro", "go", "dance", "freeze", "result"].includes(phase)) return renderStatue(phase, view, mine);
+    stopStatue();
+    renderStatue.asked = false;
     stopBlow();
     stopGarden();
     renderGarden.asked = false;
@@ -964,19 +1049,23 @@
       dengar: `${emo("🔊")} Dengar suaranya, tekan hewannya!`,
       hitung: `${emo("🧮")} Hitung di TV, berapa jumlahnya?`,
       huruf: `${emo("🔤")} Huruf depannya apa?`,
+      anomali: `${emo("🔍")} Cari yang beda di TV, tekan kotak yang warnanya sama!`,
     };
     $("q-prompt").innerHTML = prompts[v.kind] ?? `${emo("👀")} Tekan hewan yang sama!`;
     const key = `${state.phase}:${v.choices.map((c) => c.id).join()}`;
     const box = $("choices");
+    box.className = v.kind === "anomali" ? "choices anom" : "choices";
+    box.style.setProperty("--cols", String(v.cols || 2));
     if (key !== lastKey) {
       lastKey = key;
       box.replaceChildren(
         ...v.choices.map((c) => {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = c.label ? `label ${v.kind}` : "emoji";
+          b.className = c.color ? "tile" : c.label ? `label ${v.kind}` : "emoji";
           b.dataset.id = c.id;
-          if (c.label) {
+          if (c.color) b.style.setProperty("--c", c.color);
+          else if (c.label) {
             // angka diberi titik kecil sebanyak angkanya supaya anak bisa menghitung
             const n = Number(c.label);
             const dots = v.kind === "hitung" && n > 0 ? `<span class="dots">${"●".repeat(n)}</span>` : "";
@@ -1019,6 +1108,9 @@
       $("r-text").textContent = v.mine ? "Hampir!" : "Waktunya habis";
       $("r-answer").innerHTML = `Jawabannya ${v.target.emoji ? emo(v.target.emoji) : ""} ${escHtml(v.target.name)}`;
     }
+    // Tebak Anomali: gambar jawaban ditampilkan dengan bedanya (terbalik, miring, warna lain, ...)
+    const pic = $("r-answer").querySelector("img");
+    if (pic && v.target.style) pic.style.cssText = v.target.style;
     renderReveal.last = state.view;
     show("s-reveal");
   }

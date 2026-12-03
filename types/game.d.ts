@@ -38,6 +38,7 @@ interface Choice {
   emoji?: string;
   name?: string;
   label?: string;
+  color?: string;
   sounds?: string[];
 }
 
@@ -53,4 +54,11 @@ interface Round {
   item?: string;
   word?: string;
   emoji?: string;
+  // Tebak Anomali: n kotak (cols kolom) berisi base, kotak ke-at berisi odd dengan gaya CSS style
+  n?: number;
+  cols?: number;
+  base?: string;
+  odd?: string;
+  style?: string;
+  at?: number;
 }

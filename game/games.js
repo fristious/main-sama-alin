@@ -846,3 +846,275 @@ class LukisBersama {
 }
 
 GAMES[LukisBersama.info.id] = LukisBersama;
+
+// ---------------------------------------------------------------------------------------------
+// Patung Joget: musik main = semua berjoget sambil memegang HP; musik berhenti = semua diam seperti patung.
+// HP mengirim kerasnya gerakan 0..1 ({t:"move", x}, dari sensor gerak atau tekan-tahan layar). Tiap ronde: +1 bila ikut
+// berjoget, +1 bila berhasil diam. Yang masih bergerak tidak kehilangan apa pun, hanya ditertawakan Alin.
+// Fase: intro (Siap, izin sensor) → go (aba-aba Alin) → dance ⇄ freeze → result → … → end.
+class PatungJoget {
+  static info = { id: "patung-joget", title: "Patung Joget", emoji: "🕺", desc: "Joget saat musik main, diam seperti patung saat musik berhenti!" };
+  static ROUNDS = 6;
+  static READY_MS = 30000;
+  static GO_MS = 4300; // sepanjang rekaman "Siap? Satu, dua, tiga… Ayo!"
+  static DANCE_MIN_MS = 5000;
+  static DANCE_MAX_MS = 10000;
+  static FREEZE_MS = 4000;
+  static GRACE_MS = 900; // waktu bereaksi setelah musik berhenti (gerakan belum dihitung)
+  static RESULT_MS = 2600;
+  static MOVE_LIMIT = 0.3; // gerakan di atas ini saat "Diam!" = masih bergoyang
+  static DANCE_LEVEL = 0.15; // gerakan di atas ini saat musik = sedang berjoget
+  static DANCE_HITS = 3; // jumlah laporan berjoget per ronde agar dapat bintang joget
+
+  constructor(room) {
+    this.room = room;
+    this.timers = [];
+    this.ready = new Set();
+    this.round = 0;
+    this.endsAt = 0;
+    this.judgeFrom = 0;
+    this.danceHits = new Map(); // pid -> jumlah laporan berjoget ronde ini
+    this.moved = new Set(); // bergoyang saat "Diam!" ronde ini
+    this.still = []; // hasil ronde terakhir
+    this.lastMove = new Map();
+  }
+
+  init() {
+    this.room.phase = "intro";
+    this.room.broadcast();
+    this.later(PatungJoget.READY_MS, () => this.go());
+  }
+
+  later(ms, fn) {
+    const t = setTimeout(fn, ms);
+    this.timers.push(t);
+    return t;
+  }
+
+  stop() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  go() {
+    if (this.room.phase !== "intro") return;
+    this.stop();
+    this.room.phase = "go";
+    this.room.broadcast();
+    this.later(PatungJoget.GO_MS, () => this.dance());
+  }
+
+  dance() {
+    this.round++;
+    if (this.round > PatungJoget.ROUNDS) return this.finish();
+    this.danceHits = new Map();
+    this.moved = new Set();
+    this.still = [];
+    const ms = PatungJoget.DANCE_MIN_MS + Math.random() * (PatungJoget.DANCE_MAX_MS - PatungJoget.DANCE_MIN_MS);
+    this.room.phase = "dance";
+    this.endsAt = Date.now() + ms;
+    this.room.broadcast();
+    for (const p of this.room.onlinePlayers()) this.room.padEvent(p, { t: "dance" });
+    this.later(ms, () => this.freeze());
+  }
+
+  freeze() {
+    this.room.phase = "freeze";
+    this.judgeFrom = Date.now() + PatungJoget.GRACE_MS;
+    this.endsAt = Date.now() + PatungJoget.FREEZE_MS;
+    this.room.broadcast();
+    for (const p of this.room.onlinePlayers()) this.room.padEvent(p, { t: "freeze" });
+    this.later(PatungJoget.FREEZE_MS, () => this.result());
+  }
+
+  result() {
+    this.room.phase = "result";
+    this.still = [];
+    for (const p of this.room.onlinePlayers()) {
+      const danced = (this.danceHits.get(p.pid) ?? 0) >= PatungJoget.DANCE_HITS;
+      const still = !this.moved.has(p.pid);
+      p.stars += (danced ? 1 : 0) + (still ? 1 : 0);
+      if (still) this.still.push(p.pid);
+      this.room.padEvent(p, { t: still ? "statue" : "wobble", danced });
+    }
+    this.room.broadcast();
+    this.room.tvEvent({ t: "statue-result", still: this.still.length, moved: this.moved.size });
+    this.later(PatungJoget.RESULT_MS, () => this.dance());
+  }
+
+  finish() {
+    this.room.phase = "end";
+    this.room.broadcast();
+    this.room.tvEvent({ t: "end" });
+  }
+
+  onPad(p, m) {
+    const phase = this.room.phase;
+    if (m.t === "ready" && phase === "intro") {
+      this.ready.add(p.pid);
+      this.room.broadcast();
+      if (this.room.onlinePlayers().every((pl) => this.ready.has(pl.pid))) this.later(400, () => this.go());
+      return;
+    }
+    if (m.t !== "move") return;
+    const now = Date.now();
+    if (now - (this.lastMove.get(p.pid) ?? 0) < 40) return;
+    this.lastMove.set(p.pid, now);
+    const x = Math.max(0, Math.min(1, Number(m.x) || 0));
+    this.room.sendTv({ t: "wiggle", pid: p.pid, x });
+    if (phase === "dance" && x >= PatungJoget.DANCE_LEVEL) {
+      const n = (this.danceHits.get(p.pid) ?? 0) + 1;
+      this.danceHits.set(p.pid, n);
+      if (n === PatungJoget.DANCE_HITS) this.room.broadcast(); // tanda "sudah berjoget" di TV
+    } else if (phase === "freeze" && now >= this.judgeFrom && x > PatungJoget.MOVE_LIMIT && !this.moved.has(p.pid)) {
+      this.moved.add(p.pid);
+      this.room.broadcast();
+      this.room.tvEvent({ t: "caught-moving", pid: p.pid });
+    }
+  }
+
+  tvView() {
+    const danced = [...this.danceHits].filter(([, n]) => n >= PatungJoget.DANCE_HITS).map(([pid]) => pid);
+    return {
+      round: this.round,
+      rounds: PatungJoget.ROUNDS,
+      ready: [...this.ready],
+      danced,
+      moved: [...this.moved],
+      still: this.still,
+      endsIn: Math.max(0, this.endsAt - Date.now()),
+      judging: this.room.phase === "freeze" && Date.now() >= this.judgeFrom,
+    };
+  }
+
+  /** @returns {object | null} */
+  padView(p) {
+    return {
+      round: this.round,
+      rounds: PatungJoget.ROUNDS,
+      ready: this.ready.has(p.pid),
+      danced: (this.danceHits.get(p.pid) ?? 0) >= PatungJoget.DANCE_HITS,
+      moved: this.moved.has(p.pid),
+      still: this.still.includes(p.pid),
+    };
+  }
+}
+
+GAMES[PatungJoget.info.id] = PatungJoget;
+
+// ---------------------------------------------------------------------------------------------
+// Tebak Anomali: di TV berderet gambar yang sama, satu berbeda (terbalik, miring, menghadap lain, warna/ukuran lain,
+// atau gambar mirip). Di HP ada kotak warna dengan susunan yang sama; pemain menekan kotak di posisi gambar yang beda.
+// Makin lama makin banyak gambar dan makin halus bedanya. Alur soal/jawaban/bintang sama dengan Tebak Hewan.
+
+// side: menghadap ke samping (dicerminkan kelihatan), color: berwarna (ganti warna kelihatan), round: bulat (diputar tidak kelihatan)
+const ANOM_ITEMS = [
+  { e: "🐢", side: 1, color: 1 }, { e: "🐘", side: 1 }, { e: "🐟", side: 1, color: 1 }, { e: "🐌", side: 1, color: 1 },
+  { e: "🦆", side: 1, color: 1 }, { e: "🚗", side: 1, color: 1 }, { e: "🚢", side: 1 }, { e: "🐳", side: 1, color: 1 },
+  { e: "🐝", side: 1, color: 1 }, { e: "🍌", side: 1, color: 1 }, { e: "🔑", side: 1, color: 1 }, { e: "🌙", side: 1, color: 1 },
+  { e: "🐦", side: 1, color: 1 }, { e: "🐱", color: 1 }, { e: "🐶" }, { e: "🐸", color: 1 }, { e: "🐰" }, { e: "🦁", color: 1 },
+  { e: "🐷", color: 1 }, { e: "🍓", color: 1 }, { e: "🍎", color: 1 }, { e: "🌻", color: 1, round: 1 }, { e: "⭐", color: 1 },
+  { e: "🏠", color: 1 }, { e: "🎈", color: 1 }, { e: "🍄", color: 1 }, { e: "🌵", color: 1 }, { e: "🍦", color: 1 },
+  { e: "🐞", color: 1 }, { e: "🐧", side: 1 },
+];
+// [biasa, yang beda]
+const ANOM_TWINS_EASY = [["🍎", "🍏"], ["🐱", "🐯"], ["🐵", "🙈"], ["🌻", "🌼"], ["🐻", "🐼"], ["🍊", "🍋"], ["🍓", "🍒"], ["🐶", "🐱"]];
+const ANOM_TWINS_HARD = [["🚗", "🚙"], ["🐥", "🐤"], ["🐔", "🐓"], ["🐟", "🐠"], ["😀", "😃"], ["🙂", "🙃"], ["🌸", "🌺"], ["🐭", "🐹"], ["🐻", "🐨"], ["⭐", "🌟"]];
+// Kalimat penjelasan tiap jenis beda (TV: dengan "Yang ini…", HP: "yang …")
+const ANOM_TEXT = {
+  terbalik: "terbalik", miring: "miring", cermin: "menghadap ke arah lain", besar: "lebih besar", kecil: "lebih kecil",
+  warna: "warnanya beda", kembar: "gambarnya beda",
+};
+// tiap tingkat: jumlah gambar yang mungkin dan jenis beda yang mungkin
+const ANOM_LEVELS = [
+  { rounds: 3, sizes: [6], kinds: ["terbalik", "warna", "besar", "kembar-mudah"] },
+  { rounds: 3, sizes: [8, 9], kinds: ["cermin", "miring", "kecil", "warna-sedang", "kembar-mudah"] },
+  { rounds: 2, sizes: [12], kinds: ["miring-halus", "kembar-sulit", "cermin", "warna-halus"] },
+];
+const ANOM_COLS = { 6: 3, 8: 4, 9: 3, 12: 4 };
+// warna kotak (sama di TV dan HP supaya anak bisa mencocokkan posisi); n kotak diambil merata dari 12 warna
+const ANOM_PALETTE = ["#ff6b6b", "#ff9f43", "#ffd43b", "#94d82d", "#40c057", "#20c997", "#22b8cf", "#4dabf7", "#748ffc", "#b197fc", "#f783ac", "#c08457"];
+
+class TebakAnomali extends TebakHewan {
+  static info = { id: "tebak-anomali", title: "Tebak Anomali", emoji: "🔍", desc: "Semua gambar sama, satu beda sendiri. Temukan dan tekan!" };
+  static ROUNDS = 8;
+  static ASK_MS = 20000;
+  static REVEAL_MS = 5500;
+  static INTRO_MS = 5000;
+
+  constructor(room) {
+    super(room);
+    const used = new Set();
+    this.rounds = ANOM_LEVELS.flatMap((lv) => shuffle(lv.kinds).slice(0, lv.rounds).map((k) => this.makeRound(k, pick(lv.sizes), used)));
+    this.picks = new Map(); // pid -> nomor kotak (untuk avatar di kotak saat jawaban dibuka)
+  }
+
+  makeRound(kind, n, used) {
+    const fresh = (list) => shuffle(list).find((x) => !used.has(x.e ?? x[0])) ?? pick(list);
+    let base, odd, style = "";
+    const [k, level] = kind.split("-");
+    if (k === "kembar") {
+      const [a, b] = fresh(level === "sulit" ? ANOM_TWINS_HARD : ANOM_TWINS_EASY);
+      base = a;
+      odd = b;
+    } else {
+      const ok = {
+        cermin: (it) => it.side, warna: (it) => it.color, terbalik: (it) => !it.round, miring: (it) => !it.round,
+      }[k] ?? (() => true);
+      base = odd = fresh(ANOM_ITEMS.filter(ok)).e;
+      const sign = Math.random() < 0.5 ? -1 : 1;
+      if (k === "terbalik") style = "transform:rotate(180deg)";
+      else if (k === "miring") style = `transform:rotate(${sign * (level === "halus" ? 22 : 45)}deg)`;
+      else if (k === "cermin") style = "transform:scaleX(-1)";
+      else if (k === "besar") style = "transform:scale(1.4)";
+      else if (k === "kecil") style = "transform:scale(0.62)";
+      else if (k === "warna") {
+        const deg = level === "halus" ? 55 : level === "sedang" ? 100 : 180;
+        style = `filter:hue-rotate(${sign * deg}deg) saturate(1.3)`;
+      }
+    }
+    used.add(base);
+    const choices = Array.from({ length: n }, (_, i) => ({ id: String(i), color: ANOM_PALETTE[Math.floor((i * 12) / n)] }));
+    const at = Math.floor(Math.random() * n);
+    return { kind: k, n, cols: ANOM_COLS[n], base, odd, style, at, choices, target: choices[at], sound: null };
+  }
+
+  next() {
+    this.picks = new Map();
+    super.next();
+  }
+
+  onPad(p, m) {
+    if (m.t === "answer" && this.room.phase === "question" && !this.answers.has(p.pid)) this.picks.set(p.pid, Number(m.choice));
+    super.onPad(p, m);
+  }
+
+  tvView() {
+    const r = this.round;
+    const base = { game: TebakAnomali.info, round: this.i + 1, rounds: this.rounds.length };
+    if (this.room.phase === "intro" || this.room.phase === "end" || !r) return base;
+    /** @type {Record<string, unknown>} */
+    const view = { ...base, kind: r.kind, n: r.n, cols: r.cols, colors: r.choices.map((c) => c.color), base: r.base, odd: r.odd, style: r.style, at: r.at, text: ANOM_TEXT[r.kind], askMs: TebakAnomali.ASK_MS, answered: [...this.answers.keys()] };
+    if (this.room.phase === "reveal") {
+      view.results = Object.fromEntries([...this.answers.entries()].map(([pid, a]) => [pid, a.ok]));
+      view.picks = Object.fromEntries(this.picks);
+      view.fastest = this.fastest;
+    }
+    return view;
+  }
+
+  /** @returns {object | null} */
+  padView(p) {
+    const r = this.round;
+    if (this.room.phase === "question") {
+      return { kind: "anomali", cols: r.cols, choices: r.choices.map((c) => ({ id: c.id, color: c.color })), answered: this.answers.get(p.pid)?.choice ?? null, askMs: TebakAnomali.ASK_MS };
+    }
+    if (this.room.phase === "reveal") {
+      const a = this.answers.get(p.pid);
+      return { kind: "anomali", target: { id: r.target.id, emoji: r.odd, style: r.style, name: `yang ${ANOM_TEXT[r.kind]}` }, mine: a?.choice ?? null, ok: a?.ok ?? false };
+    }
+    return null;
+  }
+}
+
+GAMES[TebakAnomali.info.id] = TebakAnomali;

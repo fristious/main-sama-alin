@@ -1035,3 +1035,256 @@ html {
 @keyframes rise {
   from { height: 0; }
 }
+
+/* ---------- Patung Joget: panggung disko saat musik, membeku jadi es saat "Diam!" ---------- */
+#statue {
+  flex-direction: column;
+  position: relative;
+}
+.st-stage {
+  position: absolute;
+  inset: -4vh -4vw; /* sampai tepi layar (melewati padding #app) */
+  overflow: hidden;
+  background: linear-gradient(180deg, #cdeeff, #e6f6ff);
+  transition: background 0.25s;
+}
+.st-stage.disco {
+  background: radial-gradient(ellipse at 50% 110%, #ffd27a 0%, #ff8fb8 38%, #9a6bff 75%, #5b3fb8 100%);
+}
+.st-stage.ice {
+  background: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #d4f1ff 45%, #9fd8f7 100%);
+}
+/* lampu sorot berputar (hanya transform: ringan untuk TV) */
+.st-light {
+  position: absolute;
+  top: -20vh;
+  left: 50%;
+  width: 22vw;
+  height: 130vh;
+  margin-left: -11vw;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.st-stage.disco .st-light {
+  opacity: 0.55;
+  animation: st-sweep 2.03s ease-in-out infinite alternate;
+}
+.st-stage.disco .st-light:nth-child(2) {
+  left: 20%;
+  animation-delay: -0.7s;
+  background: linear-gradient(180deg, rgba(255, 241, 150, 0.6), rgba(255, 241, 150, 0));
+}
+.st-stage.disco .st-light:nth-child(3) {
+  left: 80%;
+  animation-delay: -1.4s;
+  background: linear-gradient(180deg, rgba(150, 230, 255, 0.6), rgba(150, 230, 255, 0));
+}
+@keyframes st-sweep {
+  from { transform: rotate(-28deg); }
+  to { transform: rotate(28deg); }
+}
+.st-top {
+  position: relative;
+  z-index: 1;
+}
+.st-center {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* papan aba-aba besar: Joget! (oranye, berdenyut) / Diam! (biru es, kaku) */
+.st-sign {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+  padding: 2.5vh 4vw;
+  border-radius: 40px;
+  background: #fff;
+  font-size: 9rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink);
+  box-shadow: 0 14px 0 rgba(43, 33, 64, 0.18), 0 24px 50px rgba(43, 33, 64, 0.2);
+}
+.st-sign:empty {
+  display: none;
+}
+.st-sign .emo {
+  height: 9rem;
+}
+.st-sign.show {
+  animation: pop-in 0.35s ease-out;
+}
+.st-sign.dance {
+  color: var(--pop-ink);
+  box-shadow: 0 14px 0 #e0582f, 0 24px 50px rgba(43, 33, 64, 0.25);
+}
+.st-sign.dance.show {
+  animation: pop-in 0.35s ease-out, st-beat 0.508s ease-in-out 0.35s infinite;
+}
+@keyframes st-beat {
+  0%, 100% { transform: scale(1) rotate(-2deg); }
+  50% { transform: scale(1.06) rotate(2deg); }
+}
+.st-sign.freeze {
+  color: #1d6fa8;
+  background: linear-gradient(180deg, #ffffff, #dff4ff);
+  box-shadow: 0 14px 0 #7cc4ec, 0 0 0 8px #ffffff inset, 0 24px 50px rgba(29, 111, 168, 0.25);
+}
+.st-sign.result {
+  font-size: 6rem;
+}
+.st-sign.result .emo {
+  height: 6rem;
+}
+.st-alin {
+  z-index: 1;
+  bottom: 26vh;
+}
+.st-alin .alin {
+  height: 34vh;
+  transform-origin: 50% 100%;
+}
+.st-alin .alin.st-dancing {
+  animation: st-hop 0.508s ease-in-out infinite;
+}
+@keyframes st-hop {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-4%) rotate(3deg); }
+}
+.st-players {
+  position: relative;
+  z-index: 1;
+}
+.st-players .pcard {
+  --wl: 0.5;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.st-players .pcard .stars {
+  font-size: 1.3rem;
+}
+.st-players .pcard .emoji {
+  transform-origin: 50% 90%;
+}
+/* bergerak (laporan HP): kartu bergoyang, makin keras makin lebar */
+.st-players .pcard.wig .emoji {
+  animation: st-wig 0.3s ease-in-out infinite;
+}
+@keyframes st-wig {
+  0%, 100% { transform: rotate(calc(var(--wl) * -16deg)) translateY(0); }
+  50% { transform: rotate(calc(var(--wl) * 16deg)) translateY(-8%); }
+}
+/* membeku: kartu jadi balok es */
+.st-players .pcard.frozen,
+.st-players .pcard.still {
+  background: linear-gradient(180deg, #ffffff, #cdeeff);
+  box-shadow: inset 0 -8px 0 var(--c, var(--pop)), 0 0 0 5px #ffffff, 0 0 0 9px #9fd8f7, var(--shadow);
+}
+.st-players .pcard.frozen .emoji,
+.st-players .pcard.still .emoji {
+  animation: none;
+}
+.st-players .pcard.moved {
+  background: #fff4d6;
+}
+.st-players .pcard.caught {
+  animation: shake 0.5s ease-in-out;
+}
+.st-badge {
+  position: absolute;
+  top: -2vh;
+  right: -0.8vw;
+}
+.st-players .pcard .st-badge {
+  font-size: 3.4rem; /* .emo = 1em */
+  line-height: 1;
+}
+.st-players .pcard .st-badge .emo {
+  animation: pop-in 0.4s ease-out;
+}
+/* lapisan petunjuk/siap menutupi seluruh layar dan berada di atas kartu pemain */
+#st-overlay {
+  inset: -4vh -4vw;
+  z-index: 5;
+}
+
+/* ---------- Tebak Anomali ---------- */
+.anom {
+  --tile: min(calc(46vh / var(--rows)), calc(52vw / var(--cols)));
+  display: grid;
+  margin-left: 8vw; /* beri ruang untuk Alin di kiri */
+  grid-template-columns: repeat(var(--cols), var(--tile));
+  grid-auto-rows: var(--tile);
+  gap: 1.6vh;
+}
+.anom-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 0.9vh solid var(--c);
+  border-radius: 22%;
+  box-shadow: 0 0.8vh 0 color-mix(in srgb, var(--c) 70%, #000);
+  animation: pop-in 0.4s backwards;
+  animation-delay: calc(var(--i) * 0.05s);
+  transition: opacity 0.4s, transform 0.4s;
+}
+.anom-pic {
+  font-size: calc(var(--tile) * 0.62);
+  line-height: 1;
+  display: grid;
+}
+.anom-tile.hint .anom-pic {
+  animation: anom-hint 1.2s ease-in-out infinite;
+}
+@keyframes anom-hint {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -4% 0; }
+  75% { translate: 4% 0; }
+}
+.anom.revealed .anom-tile {
+  opacity: 0.35;
+}
+.anom.revealed .anom-tile.odd {
+  opacity: 1;
+  z-index: 1;
+  transform: scale(1.12);
+  border-color: #ffc400;
+  box-shadow: 0 0 0 1vh #fff, 0 0 4vh 1.5vh #ffc400;
+  animation: anom-found 0.6s ease-out;
+}
+@keyframes anom-found {
+  0% { transform: scale(1); }
+  60% { transform: scale(1.22); }
+  100% { transform: scale(1.12); }
+}
+.anom-who {
+  position: absolute;
+  left: 50%;
+  bottom: -1.6vh;
+  translate: -50% 0;
+  display: flex;
+  gap: 0.3vw;
+}
+.anom-who:empty {
+  display: none;
+}
+.anom-av {
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--tile) * 0.2);
+  padding: 0.25em;
+  background: #fff;
+  border: 0.35vh solid var(--pc);
+  border-radius: 50%;
+  animation: pop-in 0.4s backwards 0.3s;
+}
+.anom.revealed .anom-tile.picked {
+  opacity: 1;
+}
