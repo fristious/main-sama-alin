@@ -1220,7 +1220,7 @@
     } else if (isQuiz) {
       renderQuiz(phase, v);
       if (phase === "question") {
-        setAlin($("play-alin"), "bingung");
+        setAlin($("play-alin"), "berpikir-anim");
         bubble($("play-bubble"), v.kind === "hitung" ? "Ayo kita hitung!" : "Huruf apa ya?");
         if (isNewQuestion) startTimer(v.askMs);
       } else {
@@ -1234,7 +1234,7 @@
       setEmo(subj, v.kind === "dengar" ? "🔊" : v.emoji);
       subj.className = `subject emoji ${v.kind === "dengar" ? "listen" : ""}`;
       $("subject-name").textContent = "";
-      setAlin($("play-alin"), "bingung");
+      setAlin($("play-alin"), "berpikir-anim"); // telunjuk di dagu, melirik (WebP beranimasi)
       // soal "dengar": suaranya diputar bersama suara hewan (lihat onEvent "play")
       bubble($("play-bubble"), v.kind === "dengar" ? "Suara siapa ya?" : "Hewan apa ya?", { voice: v.kind !== "dengar" });
       if (isNewQuestion) startTimer(v.askMs);
@@ -1350,7 +1350,7 @@
   } catch {}
   // rekaman Alin dimuat di awal (±300 KB) supaya langsung terdengar
   Object.values(VOICE).forEach((f) => load(`alin/${f}`).catch(() => {}));
-  alinPreload(["jump-3", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
+  alinPreload(["jump-3", "berpikir-anim", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
   // Unduh Phaser di latar setelah lobi tampil (dipakai semua game arena; disimpan browser 30 hari).
   // Skrip tiap arena sendiri kecil dan baru diunduh saat game-nya dimulai (loadArena).
   setTimeout(() => {

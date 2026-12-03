@@ -28,11 +28,16 @@
   const ANIMS = {
     idle: { key: "alin-diam", file: "diam", fw: 147, fh: 300, frames: 30, fps: 10 },
     joget: { key: "alin-joget", file: "joget", fw: 162, fh: 300, frames: 30, fps: 12.5 },
+    // "berpikir": telunjuk di dagu, melirik (assets/alin/berpikir-hijau.gif). Versi <img>: alin/berpikir-anim.webp (100 ms/frame).
+    berpikir: { key: "alin-berpikir", file: "berpikir", fw: 134, fh: 300, frames: 30, fps: 10 },
   };
   window.AlinAnim = {
-    /** Panggil di preload() adegan. */
-    preload(scene) {
-      for (const a of Object.values(ANIMS)) if (!scene.textures.exists(a.key)) scene.load.spritesheet(a.key, src(a.file), { frameWidth: a.fw, frameHeight: a.fh });
+    /** Panggil di preload() adegan; poses = animasi yang dipakai arena itu (bawaan hanya "idle", ±400 KB per animasi). */
+    preload(scene, poses = ["idle"]) {
+      for (const p of poses) {
+        const a = ANIMS[p];
+        if (a && !scene.textures.exists(a.key)) scene.load.spritesheet(a.key, src(a.file), { frameWidth: a.fw, frameHeight: a.fh });
+      }
     },
     /**
      * Pasang pose ke sprite Alin. true = pose beranimasi sudah diputar (skala diatur dari tinggi height);

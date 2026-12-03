@@ -53,7 +53,7 @@ declare global {
   var alinPreload: (poses: string[]) => void;
   var setAlin: (el: HTMLImageElement, pose: string) => void;
   var AlinAnim: {
-    preload(scene: Phaser.Scene): void;
+    preload(scene: Phaser.Scene, poses?: string[]): void;
     pose(scene: Phaser.Scene, sprite: Phaser.GameObjects.Sprite, pose: string, height: number): boolean;
   };
   var __phaserLoading: Promise<unknown> | undefined;
