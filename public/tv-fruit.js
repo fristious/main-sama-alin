@@ -81,7 +81,7 @@
       preload() {
         for (const e of [...FRUITS, GOLD]) this.load.svg(`f-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 120, height: 120 });
         for (const p of ALIN_POSES) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
-        AlinAnim.preload(this);
+        AlinAnim.preload(this, ["idle", "sorak"]);
         this.load.spritesheet("alin-run", `${BASE}alin/lari-3d.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
       }
@@ -243,7 +243,7 @@
         const a = this.alin;
         if (!a || a.busy) return;
         if (!this.running) {
-          if (a.texture.key !== "alin-idle" && a.texture.key !== "alin-sorak") this.alinPose("idle");
+          if (a.alinPose !== "idle" && a.alinPose !== "sorak") this.alinPose("idle");
           a.setFlipX(false);
           a.rotation = 0;
           return;

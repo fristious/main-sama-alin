@@ -149,7 +149,7 @@
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
         for (const pose of ["idle", "jump-3", "sorak"]) this.load.image(`alin-${pose}`, `${BASE}alin/${pose}.webp`);
         this.load.spritesheet("alin-run", `${BASE}alin/lari-3d.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
-        AlinAnim.preload(this);
+        AlinAnim.preload(this, ["idle", "sorak"]);
         for (const [k, path] of Object.entries(SPRITES)) if (path) this.load.image(`sp-${k}`, `${BASE}${path}`);
       }
 

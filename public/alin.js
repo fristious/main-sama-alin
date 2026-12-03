@@ -26,8 +26,10 @@
   // "joget": GIF latar hijau assets/alin/joget-hijau.gif -> alin/joget.webp (30 frame 162x300). 12,5 fps = satu putaran
   // tepat 4 ketukan lagu Joget Alin (100 BPM). Versi <img> beranimasi: alin/joget-anim.webp (tools/ani_webp.py).
   const ANIMS = {
-    idle: { key: "alin-diam", file: "diam", fw: 147, fh: 300, frames: 30, fps: 10 },
+    idle: { key: "alin-diam", file: "diam", fw: 147, fh: 300, frames: 30, fps: 10, random: true },
     joget: { key: "alin-joget", file: "joget", fw: 162, fh: 300, frames: 30, fps: 12.5 },
+    // "sorak": melompat gembira, tangan ke atas (assets/alin/sorak-hijau.gif -> alin/sorak-gerak.webp; <img>: alin/sorak-anim.webp)
+    sorak: { key: "alin-sorak-gerak", file: "sorak-gerak", fw: 164, fh: 300, frames: 30, fps: 10 },
     // "berpikir": telunjuk di dagu, melirik (assets/alin/berpikir-hijau.gif). Versi <img>: alin/berpikir-anim.webp (100 ms/frame).
     berpikir: { key: "alin-berpikir", file: "berpikir", fw: 134, fh: 300, frames: 30, fps: 10 },
   };
@@ -44,13 +46,14 @@
      * false = tidak ada animasinya (animasi yang berjalan dihentikan; pemanggil memasang gambar diamnya sendiri).
      */
     pose(scene, sprite, pose, height) {
+      sprite.alinPose = pose;
       const a = ANIMS[pose];
       if (!a || !sprite.play || !scene.textures.exists(a.key)) {
         if (sprite.anims?.isPlaying && ANIM_KEYS.has(sprite.anims.currentAnim?.key)) sprite.anims.stop();
         return false;
       }
       if (!scene.anims.exists(a.key)) scene.anims.create({ key: a.key, frames: scene.anims.generateFrameNumbers(a.key, { start: 0, end: a.frames - 1 }), frameRate: a.fps, repeat: -1 });
-      if (sprite.anims.currentAnim?.key !== a.key || !sprite.anims.isPlaying) sprite.play({ key: a.key, startFrame: Math.floor(Math.random() * a.frames) });
+      if (sprite.anims.currentAnim?.key !== a.key || !sprite.anims.isPlaying) sprite.play({ key: a.key, startFrame: a.random ? Math.floor(Math.random() * a.frames) : 0 });
       sprite.setScale(height / a.fh);
       return true;
     },

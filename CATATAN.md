@@ -53,6 +53,9 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 - Animasi berpikir (2026-12-03): `assets/alin/berpikir-hijau.gif` → `alin/berpikir.webp` (134×300) + `alin/berpikir-anim.webp`
   (100 ms/frame). Dipakai saat soal tampil di Tebak Hewan & Kuis Pintar (`setAlin(play-alin, "berpikir-anim")`, tinggi 44vh karena
   seluruh badan). "bingung" lama tetap untuk jawaban meleset (Ingat Kartu, Tulis Huruf, HP).
+- Animasi bersorak (2026-12-03): `assets/alin/sorak-hijau.gif` → `alin/sorak-gerak.webp` (164×300) + `alin/sorak-anim.webp`.
+  Arena: pose "sorak" otomatis beranimasi (semua arena memuat ["idle","sorak"]). Layar CSS: akhir TV (kiri), akhir HP (bintang terbanyak),
+  Patung Joget (semua jadi patung), Tulis Huruf, Puzzle. `sprite.alinPose` = pose terakhir (dipakai Tangkap Buah, bukan nama tekstur).
 - `AlinAnim.preload(scene, poses)` hanya memuat animasi yang disebut (bawaan ["idle"]; Joget Alin ["idle","joget"]).
 - Animasi lari di arena: `tools/kunci_hijau.py` (argumen bawaan = lari) (2026-12-03): GIF 3D berlatar hijau `assets/alin/run-hijau.gif` (30 frame) → chroma key → `public/alin/lari-3d.webp`
   (grid 6x5, frame 163×300; nama baru supaya cache 30 hari tidak memakai lembar lama). Dipakai Tangkap Buah & Balap Putri

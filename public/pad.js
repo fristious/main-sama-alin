@@ -1402,11 +1402,11 @@
     const top = sorted[0] ? sorted[0].stars : 0;
     setEmo($("e-avatar"), mine.avatar);
     $("e-stars").innerHTML = `${emo("⭐")} ${mine.stars}`;
-    setAlin($("e-alin"), mine.stars === top && top > 0 ? "sorak" : "hati");
+    setAlin($("e-alin"), mine.stars === top && top > 0 ? "sorak-anim" : "hati");
     $("e-text").innerHTML = mine.stars === top && top > 0 ? `Bintangmu paling banyak! ${emo("👑")}` : "Hebat! Main lagi yuk!";
     show("s-end");
   }
 
-  alinPreload(["jempol", "senang", "tertawa", "kaget-lucu", "bingung", "idle", "sorak", "hati", "crouch", "kaca-pembesar"]);
+  alinPreload(["jempol", "senang", "tertawa", "kaget-lucu", "bingung", "idle", "sorak-anim", "hati", "crouch", "kaca-pembesar"]);
   connect();
 })();

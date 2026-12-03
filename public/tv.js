@@ -729,7 +729,7 @@
       } else if (phase === "result" && changed) {
         const anyMoved = v.moved.length > 0;
         const allStill = players.filter((p) => p.online).every((p) => v.still.includes(p.pid));
-        setAlin($("st-alin"), allStill ? "sorak" : "tertawa");
+        setAlin($("st-alin"), allStill ? "sorak-anim" : "tertawa");
         bubble($("st-bubble"), allStill ? "Hebat, semua jadi patung!" : anyMoved ? "Hihi, ada yang goyang!" : "Hebat semua!");
         sign.className = "st-sign result show";
         sign.innerHTML = allStill ? `${emo("🗿")}<span>Patung hebat!</span>` : `${emo("😆")}<span>Hihi!</span>`;
@@ -1038,7 +1038,7 @@
         );
       } else {
         const any = Object.keys(v.done || {}).length > 0;
-        setAlin($("wr-alin"), any ? "sorak" : "bingung");
+        setAlin($("wr-alin"), any ? "sorak-anim" : "bingung");
         bubble($("wr-bubble"), any ? "Tulisannya bagus!" : "Ups! Coba lagi ya");
       }
     }
@@ -1089,7 +1089,7 @@
         setAlin($("pz-alin"), "menunjuk");
         bubble($("pz-bubble"), "Ayo susun bersama!");
       } else {
-        setAlin($("pz-alin"), "sorak");
+        setAlin($("pz-alin"), "sorak-anim");
         bubble($("pz-bubble"), v.helped ? "Alin bantu ya!" : "Hebat semua!");
       }
     }
@@ -1350,7 +1350,7 @@
   } catch {}
   // rekaman Alin dimuat di awal (±300 KB) supaya langsung terdengar
   Object.values(VOICE).forEach((f) => load(`alin/${f}`).catch(() => {}));
-  alinPreload(["jump-3", "berpikir-anim", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak", "hadiah"]);
+  alinPreload(["jump-3", "berpikir-anim", "bingung", "senang", "kaget-lucu", "crouch", "kaca-pembesar", "sorak-anim", "hadiah"]);
   // Unduh Phaser di latar setelah lobi tampil (dipakai semua game arena; disimpan browser 30 hari).
   // Skrip tiap arena sendiri kecil dan baru diunduh saat game-nya dimulai (loadArena).
   setTimeout(() => {

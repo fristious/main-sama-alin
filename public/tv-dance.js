@@ -168,7 +168,7 @@
       preload() {
         for (const p of DANCE) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
         this.load.image("alin-idle", `${BASE}alin/idle.webp`);
-        AlinAnim.preload(this, ["idle", "joget"]);
+        AlinAnim.preload(this, ["idle", "joget", "sorak"]);
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 90, height: 90 });
       }
 

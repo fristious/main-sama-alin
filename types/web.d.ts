@@ -69,6 +69,8 @@ declare global {
       busy?: boolean;
       /** arah lari Alin: -1 kiri, 1 kanan */
       dir?: number;
+      /** pose Alin terakhir yang dipasang lewat AlinAnim.pose (beranimasi atau gambar diam) */
+      alinPose?: string;
     }
     interface Image {
       // buah (Tangkap Buah)
