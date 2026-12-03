@@ -94,6 +94,7 @@
       preload() {
         for (const e of [...ANIMALS, GOLD]) this.load.svg(`e-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 160, height: 160 });
         for (const p of ALIN_POSES) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
+        AlinAnim.preload(this);
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 120, height: 120 });
       }
 
@@ -284,7 +285,7 @@
       }
 
       makeAlin() {
-        const a = this.add.image(px(ALIN_X, ALIN_Z), py(ALIN_Z), "alin-idle").setOrigin(0.5, 1).setDepth(depthOf(ALIN_Z));
+        const a = this.add.sprite(px(ALIN_X, ALIN_Z), py(ALIN_Z), "alin-idle").setOrigin(0.5, 1).setDepth(depthOf(ALIN_Z));
         this.alin = a;
         this.alinBusy = false;
         this.alinPose("idle");
@@ -293,6 +294,7 @@
 
       alinPose(pose) {
         const a = this.alin;
+        if (AlinAnim.pose(this, a, pose, ALIN_H)) return; // pose diam beranimasi (napas & kedip)
         if (a.texture.key !== `alin-${pose}`) a.setTexture(`alin-${pose}`);
         const h = a.frame.realHeight || a.height;
         a.setScale(ALIN_H / h);

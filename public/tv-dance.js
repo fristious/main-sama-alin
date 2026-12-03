@@ -168,6 +168,7 @@
       preload() {
         for (const p of DANCE) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
         this.load.image("alin-idle", `${BASE}alin/idle.webp`);
+        AlinAnim.preload(this);
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 90, height: 90 });
       }
 
@@ -263,12 +264,13 @@
       makeAlin() {
         // Alin menari di panggung kanan (ganti pose tiap ketukan)
         this.alinY = py(2.2);
-        const a = this.add.image(px(2.55, 2.2), this.alinY, "alin-idle").setOrigin(0.5, 1).setDepth(depthOf(2.2));
+        const a = this.add.sprite(px(2.55, 2.2), this.alinY, "alin-idle").setOrigin(0.5, 1).setDepth(depthOf(2.2));
         this.alin = a;
         this.alinPose("idle");
       }
       alinPose(pose) {
         const a = this.alin;
+        if (AlinAnim.pose(this, a, pose, ALIN_H)) return; // pose diam beranimasi (napas & kedip)
         if (a.texture.key !== `alin-${pose}`) a.setTexture(`alin-${pose}`);
         const h = a.frame.realHeight || a.height;
         a.setScale(ALIN_H / h);

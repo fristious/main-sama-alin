@@ -52,6 +52,10 @@ declare global {
   var alinImg: (pose: string, cls?: string) => string;
   var alinPreload: (poses: string[]) => void;
   var setAlin: (el: HTMLImageElement, pose: string) => void;
+  var AlinAnim: {
+    preload(scene: Phaser.Scene): void;
+    pose(scene: Phaser.Scene, sprite: Phaser.GameObjects.Sprite, pose: string, height: number): boolean;
+  };
   var __phaserLoading: Promise<unknown> | undefined;
   interface Window {
     webkitAudioContext?: typeof AudioContext;

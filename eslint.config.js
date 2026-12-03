@@ -4,7 +4,7 @@ import globals from "globals";
 
 // nama global antar skrip public/ (lihat types/web.d.ts)
 const SHARED = Object.fromEntries(
-  ["Phaser", "FruitGame", "RaceGame", "ThrowGame", "BlowGame", "GardenGame", "DanceGame", "Paint", "Puzzle", "Letters", "emo", "setEmo", "escHtml", "alinSrc", "alinImg", "alinPreload", "setAlin"].map((n) => [n, "readonly"]),
+  ["Phaser", "FruitGame", "RaceGame", "ThrowGame", "BlowGame", "GardenGame", "DanceGame", "Paint", "Puzzle", "Letters", "emo", "setEmo", "escHtml", "alinSrc", "alinImg", "alinPreload", "setAlin", "AlinAnim"].map((n) => [n, "readonly"]),
 );
 
 export default [

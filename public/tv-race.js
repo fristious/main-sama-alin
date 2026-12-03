@@ -49,7 +49,7 @@
   const MEDALS = ["🥇", "🥈", "🥉", "🏅"];
   const RAINBOW = [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
   const SKY_HAZE = 0xf3e6ff; // warna kabut di kejauhan
-  // Siklus lari 30 frame gaya 3D (assets/alin/run-hijau.gif -> alin/lari-3d.webp, tools/lari_hijau.py), grid 6x5
+  // Siklus lari 30 frame gaya 3D (assets/alin/run-hijau.gif -> alin/lari-3d.webp, tools/kunci_hijau.py), grid 6x5
   const RUN_FW = 163;
   const RUN_FH = 300;
   const RUN_FRAMES = 30;
@@ -149,6 +149,7 @@
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
         for (const pose of ["idle", "jump-3", "sorak"]) this.load.image(`alin-${pose}`, `${BASE}alin/${pose}.webp`);
         this.load.spritesheet("alin-run", `${BASE}alin/lari-3d.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
+        AlinAnim.preload(this);
         for (const [k, path] of Object.entries(SPRITES)) if (path) this.load.image(`sp-${k}`, `${BASE}${path}`);
       }
 
@@ -436,6 +437,7 @@
           a.setScale(210 / RUN_FH);
           return;
         }
+        if (AlinAnim.pose(this, a, pose, 200)) return; // pose diam beranimasi (napas & kedip)
         a.anims.stop();
         a.setTexture(`alin-${pose}`);
         a.setScale(200 / (a.frame.realHeight || a.height));

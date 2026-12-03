@@ -1,4 +1,6 @@
-# GIF lari berlatar hijau (assets/alin/run-hijau.gif, 30 frame) -> public/alin/lari-3d.webp (grid 6 kolom, transparan).
+# Animasi berlatar hijau (GIF/MP4) -> lembar sprite transparan (grid 6 kolom) untuk Phaser.
+# Pakai (di container msa-rembg, /w = assets/alin, /p = public):  python kunci_hijau.py <sumber> <keluaran> [tinggi]
+#   lari: run-hijau.gif -> alin/lari-3d.webp      diam: diam-hijau.gif -> alin/diam.webp
 # Chroma key: dominasi hijau d = G - max(R,B); d kecil -> utuh, d besar -> transparan, di antaranya tepi halus.
 # Sisa pantulan hijau di tepi (rambut, baju) dinetralkan: G dibatasi max(R,B). Semua frame dipotong dengan kotak yang sama
 # (posisi tetap antar frame), lalu diperkecil ke tinggi H.
@@ -7,13 +9,14 @@ from PIL import Image, ImageSequence
 import numpy as np
 from scipy import ndimage
 
-SRC, OUT = "/w/run-hijau.gif", "/p/alin/lari-3d.webp"
+SRC = "/w/" + (sys.argv[1] if len(sys.argv) > 1 else "run-hijau.gif")
+OUT = "/p/alin/" + (sys.argv[2] if len(sys.argv) > 2 else "lari-3d.webp")
 T0, T1 = 28.0, 70.0  # ambang dominasi hijau: di bawah T0 utuh, di atas T1 transparan
-H = 300  # tinggi frame hasil (px)
+H = int(sys.argv[3]) if len(sys.argv) > 3 else 300  # tinggi frame hasil (px)
 COLS = 6
 
 frames = []
-for f in ImageSequence.Iterator(Image.open(SRC)):
+for f in ImageSequence.Iterator(Image.open(SRC)):  # GIF; untuk MP4 ubah dulu ke GIF/PNG berurutan dengan ffmpeg
     a = np.array(f.convert("RGB")).astype(np.float32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     d = g - np.maximum(r, b)
@@ -43,5 +46,4 @@ for i, f in enumerate(frames):
     fr = f.crop(box).resize((W, H), Image.LANCZOS)
     sheet.paste(fr, ((i % COLS) * W, (i // COLS) * H))
 sheet.save(OUT, "WEBP", quality=88, method=6, exact=True)
-sheet.save("/w/run-strip-hijau.png")
 print(f"frame {W}x{H}, {len(frames)} frame, grid {COLS}x{rows}, kotak {box}")

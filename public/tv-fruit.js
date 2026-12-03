@@ -16,7 +16,7 @@
   const GOLD = "🌟";
   // Alin berlari bolak-balik di bukit di belakang keranjang; melompat saat ada bintang emas tertangkap
   const ALIN_POSES = ["idle", "jump-3", "sorak"];
-  // Siklus lari 30 frame gaya 3D (assets/alin/run-hijau.gif -> alin/lari-3d.webp, tools/lari_hijau.py), grid 6x5
+  // Siklus lari 30 frame gaya 3D (assets/alin/run-hijau.gif -> alin/lari-3d.webp, tools/kunci_hijau.py), grid 6x5
   const RUN_FW = 163;
   const RUN_FH = 300;
   const RUN_FRAMES = 30;
@@ -81,6 +81,7 @@
       preload() {
         for (const e of [...FRUITS, GOLD]) this.load.svg(`f-${code(e)}`, `${BASE}emoji/${code(e)}.svg`, { width: 120, height: 120 });
         for (const p of ALIN_POSES) this.load.image(`alin-${p}`, `${BASE}alin/${p}.webp`);
+        AlinAnim.preload(this);
         this.load.spritesheet("alin-run", `${BASE}alin/lari-3d.webp`, { frameWidth: RUN_FW, frameHeight: RUN_FH });
         for (const p of players) this.load.svg(`a-${code(p.avatar)}`, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
       }
@@ -215,6 +216,7 @@
           a.setScale((ALIN_H * 1.05) / RUN_FH);
           return;
         }
+        if (AlinAnim.pose(this, a, pose, ALIN_H)) return; // pose diam beranimasi (napas & kedip)
         a.anims.stop();
         if (a.texture.key !== `alin-${pose}`) a.setTexture(`alin-${pose}`);
         const h = a.frame.realHeight || a.height;

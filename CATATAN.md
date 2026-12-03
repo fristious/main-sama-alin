@@ -41,7 +41,12 @@ Dimulai 2026-12-01. Proyek terpisah dari myhome.
 - Memotong ulang: `tools/potong_sprite.py` (kotak per pose di `CROPS`, batas digeser ke celah antar sprite, potongan tetangga dibuang;
   `ERODE=6` untuk frame lari/jalan yang berdempetan) lalu `tools/ekspor_sprite.py`. Dijalankan di container Python + Pillow/SciPy
   (image lokal `msa-rembg`): `docker run --rm -v ~/main-sama-alin/assets/alin:/w -v ~/main-sama-alin/public:/p -v ~/main-sama-alin/tools:/s msa-rembg python /s/potong_sprite.py`.
-- Animasi lari di arena: `tools/lari_hijau.py` (2026-12-03): GIF 3D berlatar hijau `assets/alin/run-hijau.gif` (30 frame) → chroma key → `public/alin/lari-3d.webp`
+- Animasi diam (2026-12-03): GIF latar hijau `assets/alin/diam-hijau.gif` (30 frame, napas & kedip) → `tools/kunci_hijau.py diam-hijau.gif
+  diam.webp 300` → `public/alin/diam.webp` (grid 6x5, frame 147×300, 10 fps). Helper bersama `AlinAnim` di `public/alin.js`
+  (`AlinAnim.preload(scene)`, `AlinAnim.pose(scene, sprite, pose, tinggi)`): pose "idle" diputar sebagai animasi di keenam arena
+  (Tangkap Buah, Balap Putri, Lempar Bola, Tiup Gelembung, Kebun, Joget); pose lain tetap gambar diam. Menambah animasi pose lain:
+  proses GIF hijaunya dengan `kunci_hijau.py`, lalu tambahkan entri di `ANIMS` (alin.js); arena otomatis memakainya.
+- Animasi lari di arena: `tools/kunci_hijau.py` (argumen bawaan = lari) (2026-12-03): GIF 3D berlatar hijau `assets/alin/run-hijau.gif` (30 frame) → chroma key → `public/alin/lari-3d.webp`
   (grid 6x5, frame 163×300; nama baru supaya cache 30 hari tidak memakai lembar lama). Dipakai Tangkap Buah & Balap Putri
   (`RUN_FW/RUN_FH/RUN_FRAMES`, 15 fps). Lembar lari lama (`run-sheet.png`, `potong_lari.py`) tidak dipakai lagi.
   Phaser `load.spritesheet` + anim `alin-lari`, dibalik (flipX) saat berlari ke kiri.

@@ -20,4 +20,30 @@
   };
   /** Muat dulu pose yang akan dipakai supaya pergantian tidak berkedip. */
   window.alinPreload = (poses) => poses.forEach((p) => (new Image().src = src(p)));
+
+  // Animasi pose untuk arena Phaser. Pose "idle" = Alin diam bernapas dan berkedip (alin/diam.webp, dari GIF latar hijau
+  // assets/alin/diam-hijau.gif lewat tools/kunci_hijau.py: grid 6x5, 30 frame 147x300, 10 fps). Pose lain tetap gambar diam.
+  const ANIMS = { idle: { key: "alin-diam", file: "diam", fw: 147, fh: 300, frames: 30, fps: 10 } };
+  window.AlinAnim = {
+    /** Panggil di preload() adegan. */
+    preload(scene) {
+      for (const a of Object.values(ANIMS)) if (!scene.textures.exists(a.key)) scene.load.spritesheet(a.key, src(a.file), { frameWidth: a.fw, frameHeight: a.fh });
+    },
+    /**
+     * Pasang pose ke sprite Alin. true = pose beranimasi sudah diputar (skala diatur dari tinggi height);
+     * false = tidak ada animasinya (animasi yang berjalan dihentikan; pemanggil memasang gambar diamnya sendiri).
+     */
+    pose(scene, sprite, pose, height) {
+      const a = ANIMS[pose];
+      if (!a || !sprite.play || !scene.textures.exists(a.key)) {
+        if (sprite.anims?.isPlaying && ANIM_KEYS.has(sprite.anims.currentAnim?.key)) sprite.anims.stop();
+        return false;
+      }
+      if (!scene.anims.exists(a.key)) scene.anims.create({ key: a.key, frames: scene.anims.generateFrameNumbers(a.key, { start: 0, end: a.frames - 1 }), frameRate: a.fps, repeat: -1 });
+      if (sprite.anims.currentAnim?.key !== a.key || !sprite.anims.isPlaying) sprite.play({ key: a.key, startFrame: Math.floor(Math.random() * a.frames) });
+      sprite.setScale(height / a.fh);
+      return true;
+    },
+  };
+  const ANIM_KEYS = new Set(Object.values(ANIMS).map((a) => a.key));
 })();
