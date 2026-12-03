@@ -293,15 +293,16 @@ hanya memuat emoji/alin/paint/tv.js + Phaser; tiap game mengunduh skripnya sendi
 - Catatan versi uji: `server.js` dipasang sebagai satu berkas; ubah dengan editor yang menulis di tempat (bukan `sed -i`), atau
   `docker restart main-sama-alin-uji`.
 
-## Kereta kencana Balap Putri (2026-12-03)
+## Kereta kencana Balap Putri (2026-12-04)
 
-- Sumber: `assets/race/kereta-sheet.png` (6 warna, tampak belakang, putri + kuda, sudah transparan) → `tools/kereta_lari.py` →
-  `public/race/kereta-lari.webp` (grid 4 frame × 6 warna, frame 300×323). Kaki belakang kuda dianimasikan sendiri: bagian bawah kaki
-  kiri lalu kanan dimampatkan ke atas (kuku terangkat 24 px), frame 1/3 = kaki normal.
-- `tv-race.js`: `SPRITES.kereta` + `KERETA` (fw/fh/frames/colors/fps). Warna urut per pemain: biru, kuning, hijau, ungu, oranye, merah,
-  lalu mengulang (pemain 7-8). Tanpa tint. Animasi kaki mengikuti laju (`timeScale = v/BASE_SPEED`, berhenti saat diam).
-  Hewan pemain di atas mahkota putri, nama di atasnya. `RaceGame.debug()` kini juga melapor frame kaki & animasi Alin.
-- Perbaikan: Alin di Balap Putri/Tangkap Buah tidak mau berlari selama animasi diam berjalan (cek `isPlaying` lama).
+- Sumber: GIF latar hijau `assets/race/kereta-b-hijau.gif` (30 frame, kuda berlari & roda berputar, sudah berulang, warna biru).
+  Proses: `ffmpeg -vsync 0 -i kereta-b-hijau.gif <dir>/f%03d.png` → `tools/kereta_video.py <dir> <out> 0 30 100` (chroma key +
+  ganti rona biru ke 6 warna) → `tools/kereta_b.py <out>` → `public/race/kereta-<biru|kuning|hijau|ungu|oranye|merah>.webp`
+  (grid 6x5, frame 176×240, ±630 KB per warna).
+- `tv-race.js`: `KERETA` + `keretaKey(i)`; warna urut per pemain lalu mengulang; hanya warna yang dipakai pemain diunduh
+  (`loadKereta`, juga untuk pemain yang masuk belakangan). Kecepatan animasi mengikuti laju kereta.
+- Uji coba lain (tidak dipakai): video tanpa kuda `assets/race/kereta-video-a.mp4`; lembar diam `assets/race/kereta-sheet.png`.
+- Pratinjau di NAS `Main sama Alin/Pratinjau`.
 
 ## Menjalankan dan deploy
 

@@ -35,11 +35,13 @@
   //   (diberi warna pemain lewat tint). putri: kepala/badan putri yang duduk di kereta (±200x200); bila diisi, hewan pemain
   //   tampil kecil di sampingnya. istana: gerbang istana tampak depan (±1200x700). latar: langit + bukit di belakang
   //   cakrawala, 1920x400 (tepi bawah = cakrawala).
-  const SPRITES = { kereta: "race/kereta-lari.webp", putri: null, istana: null, latar: null };
-  // Kereta kencana bergambar (tools/kereta_lari.py dari assets/race/kereta-sheet.png): grid 4 frame x 6 warna, putri & kuda
-  // sudah di dalam gambar (tanpa tint). Warna diurutkan per pemain (biru, kuning, hijau, ungu, oranye, merah, lalu mengulang);
-  // 4 frame = kaki belakang kuda bergantian terangkat, kecepatannya mengikuti laju kereta.
-  const KERETA = { fw: 300, fh: 323, frames: 4, colors: 6, fps: 9 };
+  const SPRITES = { kereta: "race/kereta-", putri: null, istana: null, latar: null };
+  // Kereta kencana beranimasi (GIF latar hijau assets/race/kereta-b-hijau.gif -> tools/kereta_video.py + kereta_b.py):
+  // satu lembar per warna race/kereta-<warna>.webp, grid 6x5 = 30 frame 176x240 (kuda berlari, roda berputar), putri & kuda
+  // sudah di gambar (tanpa tint). Warna diurutkan per pemain, lalu mengulang (pemain 7-8); hanya warna yang dipakai diunduh.
+  // Kecepatan animasi mengikuti laju kereta.
+  const KERETA = { fw: 176, fh: 240, frames: 30, colors: ["biru", "kuning", "hijau", "ungu", "oranye", "merah"], fps: 10 };
+  const keretaKey = (i) => `sp-kereta-${KERETA.colors[i % KERETA.colors.length]}`;
 
   const ITEM = {
     star: { emoji: "⭐", pts: 1, size: 175 },
@@ -156,7 +158,7 @@
         AlinAnim.preload(this, ["idle", "sorak"]);
         for (const [k, path] of Object.entries(SPRITES)) {
           if (!path) continue;
-          if (k === "kereta") this.load.spritesheet("sp-kereta", `${BASE}${path}`, { frameWidth: KERETA.fw, frameHeight: KERETA.fh });
+          if (k === "kereta") players.forEach((_, i) => this.loadKereta(i));
           else this.load.image(`sp-${k}`, `${BASE}${path}`);
         }
       }
@@ -359,13 +361,12 @@
 
       makeCar(p, i, n) {
         const c = this.add.container(0, 0).setDepth(5);
-        const ci = i % KERETA.colors;
         let body;
         if (SPRITES.kereta) {
-          const key = `kereta-${ci}`;
-          if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers("sp-kereta", { start: ci * KERETA.frames, end: ci * KERETA.frames + KERETA.frames - 1 }), frameRate: KERETA.fps, repeat: -1 });
-          body = this.add.sprite(0, 0, "sp-kereta", ci * KERETA.frames);
-          body.play({ key, startFrame: i % KERETA.frames });
+          const key = keretaKey(i);
+          if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: KERETA.frames - 1 }), frameRate: KERETA.fps, repeat: -1 });
+          body = this.add.sprite(0, 0, key, 0);
+          body.play({ key, startFrame: (i * 7) % KERETA.frames });
           body.anims.pause();
         } else body = this.add.image(0, 0, this.carTexture(p.color));
         body.setOrigin(0.5, 1);
@@ -414,6 +415,14 @@
         c.setAngle(0);
       }
 
+      /** Antrekan unduhan lembar kereta warna ke-i (bila belum ada). true = perlu diunduh dulu. */
+      loadKereta(i) {
+        const key = keretaKey(i);
+        if (this.textures.exists(key)) return false;
+        this.load.spritesheet(key, `${BASE}${SPRITES.kereta}${KERETA.colors[i % KERETA.colors.length]}.webp`, { frameWidth: KERETA.fw, frameHeight: KERETA.fh });
+        return true;
+      }
+
       syncPlayers() {
         if (!this.cars) return;
         const ids = new Set(players.map((p) => p.pid));
@@ -428,8 +437,9 @@
         players.forEach((p, i) => {
           if (this.cars.has(p.pid)) return;
           const key = `a-${code(p.avatar)}`;
-          if (!this.textures.exists(key)) {
-            this.load.svg(key, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
+          const needCar = SPRITES.kereta ? this.loadKereta(i) : false;
+          if (!this.textures.exists(key) || needCar) {
+            if (!this.textures.exists(key)) this.load.svg(key, `${BASE}emoji/${code(p.avatar)}.svg`, { width: 110, height: 110 });
             this.load.once("complete", () => this.syncPlayers());
             this.load.start();
             return;
@@ -785,7 +795,7 @@
           } else c.angle = c.steerS * 7;
           c.setScale(c.sc * (Math.abs(sx) < 0.15 ? 0.15 * Math.sign(sx || 1) : sx), c.sc);
           c.car.y = c.boostT > 0 ? Math.sin(performance.now() / 40) * 4 : 0;
-          // kaki kuda berlari mengikuti laju kereta (berhenti di frame awal saat diam)
+          // kuda berlari & roda berputar mengikuti laju kereta (berhenti saat diam)
           const legs = c.car.anims;
           if (legs) {
             if (c.v > 30) {
@@ -940,7 +950,7 @@
     },
     debug() {
       if (!scene) return { scene: false, pendingStart };
-      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, objs: scene.children.length, fps: Math.round(scene.game.loop.actualFps), drawMs: Math.round((scene.cpuMs || 0) * 100) / 100, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), lx: Math.round(c.lx * 100) / 100, fin: c.place, kaki: c.car.anims?.currentFrame?.index ?? null })), alin: scene.alin?.anims.currentAnim?.key ?? null, alinMain: !!scene.alin?.anims.isPlaying };
+      return { running: scene.running, t: Math.round((scene.t || 0) * 10) / 10, camD: Math.round(scene.camD), items: scene.items.length, objs: scene.children.length, fps: Math.round(scene.game.loop.actualFps), drawMs: Math.round((scene.cpuMs || 0) * 100) / 100, cars: [...scene.cars.values()].map((c) => ({ d: Math.round(c.d), lx: Math.round(c.lx * 100) / 100, fin: c.place, kaki: c.car.anims?.currentFrame?.index ?? null, tex: c.car.texture?.key })), alin: scene.alin?.anims.currentAnim?.key ?? null, alinMain: !!scene.alin?.anims.isPlaying };
     },
     destroy() {
       game?.destroy(true);
