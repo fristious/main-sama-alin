@@ -33,6 +33,9 @@
     melambai: { key: "alin-melambai-gerak", file: "melambai-gerak", fw: 168, fh: 300, frames: 30, fps: 10 },
     // "senang" di arena = tepuk tangan gembira (assets/alin/tepuk-hijau.gif -> alin/tepuk-gerak.webp; <img>: alin/tepuk-anim.webp)
     senang: { key: "alin-tepuk-gerak", file: "tepuk-gerak", fw: 141, fh: 300, frames: 30, fps: 10 },
+    // "kaget": kaget menutup mulut lalu terkikik (assets/alin/kaget-hijau.gif -> alin/kaget-gerak.webp;
+    // <img>: alin/kaget-anim.webp diputar sekali lalu berhenti di frame terakhir). Belum dipakai arena.
+    kaget: { key: "alin-kaget-gerak", file: "kaget-gerak", fw: 126, fh: 300, frames: 30, fps: 10 },
     // "sorak": melompat gembira, tangan ke atas (assets/alin/sorak-hijau.gif -> alin/sorak-gerak.webp; <img>: alin/sorak-anim.webp)
     sorak: { key: "alin-sorak-gerak", file: "sorak-gerak", fw: 164, fh: 300, frames: 30, fps: 10 },
     // "berpikir": telunjuk di dagu, melirik (assets/alin/berpikir-hijau.gif). Versi <img>: alin/berpikir-anim.webp (100 ms/frame).

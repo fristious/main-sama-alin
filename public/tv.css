@@ -728,7 +728,8 @@ html {
 }
 /* Animasi berpikir memperlihatkan seluruh badan (pose lain sebatas dada): dibuat lebih tinggi supaya wajah sama besar */
 .play-alin .alin[data-pose="berpikir-anim"],
-.play-alin .alin[data-pose="tepuk-anim"] {
+.play-alin .alin[data-pose="tepuk-anim"],
+.play-alin .alin[data-pose="kaget-anim"] {
   height: 44vh;
 }
 .play-alin .bubble {
@@ -1155,6 +1156,10 @@ html {
 .st-alin .alin {
   height: 34vh;
   transform-origin: 50% 100%;
+}
+/* Patung Joget: pose seluruh badan (joget, kaget, sorak) sama tinggi */
+.st-alin .alin[data-pose="kaget-anim"] {
+  height: 34vh;
 }
 .st-alin .alin.st-dancing {
   animation: st-hop 0.508s ease-in-out infinite;

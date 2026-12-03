@@ -1374,7 +1374,7 @@
     icon.classList.add("hidden");
     if (renderReveal.last !== state.view) {
       const happy = ["jempol", "tepuk-anim", "tertawa"];
-      setAlin($("r-alin"), v.ok ? happy[Math.floor(Math.random() * happy.length)] : v.mine ? "kaget-lucu" : "bingung");
+      setAlin($("r-alin"), v.ok ? happy[Math.floor(Math.random() * happy.length)] : v.mine ? "kaget-anim" : "bingung");
     }
     if (v.ok) {
       setEmo(icon, "⭐");
@@ -1407,6 +1407,6 @@
     show("s-end");
   }
 
-  alinPreload(["jempol", "tepuk-anim", "tertawa", "kaget-lucu", "bingung", "idle", "sorak-anim", "hati", "crouch", "kaca-pembesar"]);
+  alinPreload(["jempol", "tepuk-anim", "tertawa", "kaget-anim", "bingung", "idle", "sorak-anim", "hati", "crouch", "kaca-pembesar"]);
   connect();
 })();
