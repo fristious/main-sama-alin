@@ -1565,6 +1565,32 @@ html {
   font-size: 0.8em;
   box-shadow: 0 4px 0 #e3d6c4;
 }
+.splash-skip {
+  position: absolute;
+  right: 3vw;
+  bottom: 3.5vh;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0.3em 1em 0.3em 0.35em;
+  border-radius: 999px;
+  background: rgba(43, 33, 64, 0.6);
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 800;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.splash.playing .splash-cta {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.3s;
+}
+.splash.playing .splash-skip {
+  opacity: 1;
+  transition-delay: 1.5s;
+}
 @keyframes splash-breathe {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.05); }

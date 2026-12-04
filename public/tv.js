@@ -160,10 +160,26 @@
     el.dataset.said = "1";
     return voice ? alinVoice(VOICE[text]) : Promise.resolve(0);
   }
-  // ---------- layar pembuka (video) ----------
+  // ---------- layar pembuka: gambar diam -> OK -> video logo bersuara -> lobi ----------
   const splash = $("splash");
   let splashOn = !!splash;
-  if (splash && matchMedia("(prefers-reduced-motion: reduce)").matches) $("splash-video").removeAttribute("autoplay");
+  let splashVideo = false; // video sedang diputar (OK berikutnya = lewati)
+  /** Tombol OK / ketuk di layar pembuka. */
+  function pressSplash() {
+    if (!splashOn) return;
+    if (splashVideo || matchMedia("(prefers-reduced-motion: reduce)").matches) return closeSplash(true);
+    unlock(); // tombol pertama: suara menyala (Web Audio) dan video boleh bersuara
+    const v = $("splash-video");
+    splashVideo = true;
+    splash.classList.add("playing");
+    const done = () => splashOn && closeSplash(true);
+    v.onended = done;
+    v.onerror = done;
+    v.muted = false;
+    v.currentTime = 0;
+    Promise.resolve(v.play()).catch(done); // gagal diputar (codec/izin): langsung ke lobi
+    setTimeout(done, ((Number.isFinite(v.duration) ? v.duration : 10) + 2) * 1000); // jaring pengaman bila "ended" tak datang
+  }
   /** Tutup layar pembuka. withSound: tombol ditekan -> suara menyala dan Alin menyapa di lobi. */
   function closeSplash(withSound) {
     if (!splashOn) return;
@@ -180,7 +196,7 @@
       setTimeout(lobbyBubble, 500);
     });
   }
-  splash?.addEventListener("click", () => closeSplash(true));
+  splash?.addEventListener("click", pressSplash);
 
   let joinHold = 0; // selama "Hore, ada teman baru!" balon lobi tidak diganti
   let pilihSaid = false; // "Pilih game di HP" cukup diucapkan sekali per kunjungan lobi
@@ -1330,9 +1346,9 @@
   // ---------- remote TV ----------
   document.addEventListener("keydown", (e) => {
     if (splashOn) {
-      // tombol apa pun di layar pembuka: suara menyala, masuk lobi (tidak langsung memulai game)
+      // tombol apa pun di layar pembuka: pertama memutar video logo (bersuara), kedua melewatinya ke lobi
       e.preventDefault();
-      return closeSplash(true);
+      return pressSplash();
     }
     unlock();
     if (["Enter", "NumpadEnter", " "].includes(e.key) || e.keyCode === 23) {

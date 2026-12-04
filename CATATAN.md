@@ -284,12 +284,13 @@ hanya memuat emoji/alin/paint/tv.js + Phaser; tiap game mengunduh skripnya sendi
 
 ## Layar pembuka (splash video)
 
-- TV membuka dengan video logo `public/video/splash.mp4` (dari video pengguna `assets/video/splash-asli.mp4`, H.264 Main 720p CRF 26,
-  faststart, 2,3 MB) + poster `splash.webp`. Diputar **tanpa suara** dan berulang (browser TV melarang suara sebelum tombol ditekan).
-- Tombol apa pun di remote / ketuk: suara menyala (AudioContext.resume), splash memudar ke lobi, Alin menyapa "Halo! Ayo main sama
-  Alin!". Selama splash, balon lobi tanpa suara dan petunjuk "Tekan OK untuk suara" disembunyikan.
-- TV dimuat ulang di tengah permainan (fase bukan lobby) → splash langsung ditutup tanpa menunggu OK.
-- Server mendukung permintaan Range (206) untuk video (Safari/iOS dan sebagian browser TV mewajibkannya); `video/` disimpan 30 hari.
+- (2026-12-04) TV membuka dengan **gambar diam** `public/video/splash.webp` (frame logo detik ke-4,5 dari video) + "Tekan OK untuk mulai".
+- OK pertama (atau ketuk): suara menyala (AudioContext.resume) dan video logo `public/video/splash.mp4` diputar dari awal **bersuara**
+  (asal `assets/video/splash-asli.mp4`, H.264 Main 720p CRF 26, faststart, 2,3 MB). Selama video tampil "OK Lewati"; OK kedua
+  melewatinya. Video selesai (atau gagal diputar / jaring pengaman durasi+2 dtk) → memudar ke lobi, Alin menyapa.
+- Selama splash, balon lobi tanpa suara dan petunjuk "Tekan OK untuk suara" disembunyikan. TV dimuat ulang di tengah permainan
+  (fase bukan lobby) → splash langsung ditutup.
+- Server mendukung Range (206) untuk video; `video/` disimpan 30 hari.
 - Catatan versi uji: `server.js` dipasang sebagai satu berkas; ubah dengan editor yang menulis di tempat (bukan `sed -i`), atau
   `docker restart main-sama-alin-uji`.
 
